@@ -45,6 +45,23 @@ describe("parseHtmlMetadata", () => {
   });
 });
 
+describe("placeholder descriptions", () => {
+  it.each([
+    ["YouTube's generic text", "Share your videos with friends, family and the world"],
+    ["Instagram's sign-in text", "Create an account or log in to Instagram - Share what you're into"],
+  ])("drops %s", (_name, text) => {
+    const html = `<meta property="og:title" content="T"><meta property="og:description" content="${text}">`;
+
+    expect(parseHtmlMetadata(html, PAGE).description).toBeNull();
+  });
+
+  it("keeps a real description", () => {
+    const html = '<meta property="og:description" content="The official video for Never Gonna Give You Up">';
+
+    expect(parseHtmlMetadata(html, PAGE).description).toBe("The official video for Never Gonna Give You Up");
+  });
+});
+
 describe("decodeEntities", () => {
   it.each([
     ["&quot;hi&quot; &lt;b&gt;", '"hi" <b>'],

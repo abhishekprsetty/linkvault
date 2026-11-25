@@ -44,9 +44,24 @@ export function fromOEmbed(data: OEmbedResponse): PageMetadata {
   };
 }
 
+// Text sites send in place of real content (to bots, signed-out visitors or consent pages).
+// Storing it would make every link from that site match the same searches.
+const PLACEHOLDER_TEXT = [
+  "share your videos with friends, family and the world",
+  "enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on youtube.",
+  "create an account or log in to instagram",
+  "500 million+ members | manage your professional identity",
+];
+
+export function isPlaceholder(text: string | null): boolean {
+  const normalized = text?.trim().toLowerCase();
+  return !normalized || PLACEHOLDER_TEXT.some((p) => normalized.startsWith(p));
+}
+
 export function parseHtmlMetadata(html: string, pageUrl: string): PageMetadata {
   const title = metaContent(html, ["og:title", "twitter:title"]) ?? titleTag(html);
-  const description = metaContent(html, ["og:description", "twitter:description", "description"]);
+  const rawDescription = metaContent(html, ["og:description", "twitter:description", "description"]);
+  const description = isPlaceholder(rawDescription) ? null : rawDescription;
   const image = metaContent(html, ["og:image", "og:image:url", "twitter:image"]);
   return {
     title,

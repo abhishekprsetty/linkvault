@@ -14,17 +14,27 @@ describe("fetchMetadata", () => {
     expect(result.title).toBe("Hello");
   });
 
-  it("uses YouTube oEmbed for YouTube links", async () => {
-    const requested: string[] = [];
-    const fetcher: Fetcher = async (url) => {
-      requested.push(url);
-      return Response.json({ title: "Talk", author_name: "Chan" });
-    };
+  it("combines YouTube oEmbed (title, channel) with the page's description", async () => {
+    const fetcher: Fetcher = async (url) =>
+      url.includes("/oembed")
+        ? Response.json({ title: "Talk", author_name: "Chan", thumbnail_url: "https://i.ytimg.com/t.jpg" })
+        : htmlResponse('<meta property="og:description" content="Kafka partitions explained step by step">');
 
     const result = await fetchMetadata("https://youtu.be/abc", fetcher);
 
-    expect(requested[0]).toContain("youtube.com/oembed");
-    expect(result).toMatchObject({ title: "Talk", siteName: "YouTube" });
+    expect(result).toEqual({
+      title: "Talk",
+      description: "By Chan · Kafka partitions explained step by step",
+      imageUrl: "https://i.ytimg.com/t.jpg",
+      siteName: "YouTube",
+    });
+  });
+
+  it("falls back to the YouTube page when oEmbed fails", async () => {
+    const fetcher: Fetcher = async (url) =>
+      url.includes("/oembed") ? new Response("", { status: 401 }) : htmlResponse('<meta property="og:title" content="From page">');
+
+    expect((await fetchMetadata("https://youtu.be/abc", fetcher)).title).toBe("From page");
   });
 
   it.each([

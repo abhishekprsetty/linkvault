@@ -1,6 +1,6 @@
 // Query parameters that only track who shared a link. Removing them makes the same post
 // shared twice dedupe to one saved link.
-const TRACKING_PARAMS = [/^utm_/, /^igsh$/, /^igshid$/, /^si$/, /^fbclid$/, /^gclid$/, /^ref$/, /^ref_src$/, /^rcm$/, /^trk$/, /^feature$/];
+const TRACKING_PARAMS = [/^utm_/, /^igsh$/, /^igshid$/, /^knvt$/, /^si$/, /^fbclid$/, /^gclid$/, /^ref$/, /^ref_src$/, /^rcm$/, /^trk$/, /^feature$/];
 
 export function normalizeUrl(raw: string): string | null {
   const url = parseHttpUrl(raw.trim());

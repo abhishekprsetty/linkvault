@@ -23,10 +23,23 @@ export async function fetchMetadata(url: string, fetcher: Fetcher = fetch): Prom
   }
 }
 
+/**
+ * YouTube's official oEmbed gives a reliable title, channel and thumbnail; the watch page adds the
+ * video description, which is what makes a video findable by its topic.
+ */
 async function fetchYouTube(url: string, fetcher: Fetcher): Promise<PageMetadata> {
-  const response = await fetchWithTimeout(youTubeOEmbedUrl(url), fetcher);
-  if (!response.ok) return fetchHtml(url, fetcher);
-  return fromOEmbed(await response.json());
+  const [oEmbed, page] = await Promise.all([fetchOEmbed(url, fetcher), fetchHtml(url, fetcher).catch(() => EMPTY_METADATA)]);
+  if (!oEmbed) return page;
+  return { ...oEmbed, description: joinDescriptions(oEmbed.description, page.description) };
+}
+
+async function fetchOEmbed(url: string, fetcher: Fetcher): Promise<PageMetadata | null> {
+  const response = await fetchWithTimeout(youTubeOEmbedUrl(url), fetcher).catch(() => null);
+  return response?.ok ? fromOEmbed(await response.json()) : null;
+}
+
+function joinDescriptions(byLine: string | null, pageDescription: string | null): string | null {
+  return [byLine, pageDescription].filter(Boolean).join(" · ") || null;
 }
 
 async function fetchHtml(url: string, fetcher: Fetcher): Promise<PageMetadata> {
