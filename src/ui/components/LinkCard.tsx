@@ -1,27 +1,30 @@
 import { useState } from "react";
 import { type Link, displayTitle, taggingState } from "../../domain/link";
+import { type LinkSource, sourceOf } from "../../domain/linkSource";
 import { timeAgo } from "../format";
 
 interface LinkCardProps {
   link: Link;
+  onOpen(): void;
   onEdit(): void;
   onTagClick(tag: string): void;
 }
 
-export function LinkCard({ link, onEdit, onTagClick }: LinkCardProps) {
+export function LinkCard({ link, onOpen, onEdit, onTagClick }: LinkCardProps) {
+  const source = sourceOf(link.url);
   return (
     <article className="card">
-      <a className="card-main" href={link.url} target="_blank" rel="noreferrer">
-        <Thumbnail src={link.imageUrl} />
+      <button type="button" className="card-main" onClick={onOpen}>
+        <Thumbnail src={link.imageUrl} source={source} />
         <div className="card-body">
           <h3>{displayTitle(link)}</h3>
           {link.summary && <p className="summary">{link.summary}</p>}
           {link.note && <p className="note">📝 {link.note}</p>}
           <p className="meta">
-            {link.siteName ?? new URL(link.url).hostname} · {timeAgo(link.createdAt)}
+            {source?.name ?? link.siteName ?? new URL(link.url).hostname} · {timeAgo(link.createdAt)}
           </p>
         </div>
-      </a>
+      </button>
       <footer className="card-footer">
         <StatusOrCategory link={link} />
         {link.tags.map((tag) => (
@@ -43,8 +46,23 @@ function StatusOrCategory({ link }: { link: Link }) {
   return <span className="chip warn">Not tagged</span>;
 }
 
-function Thumbnail({ src }: { src: string | null }) {
+const KIND_LABEL: Record<LinkSource["kind"], string> = { video: "Video", post: "Post", page: "" };
+
+function Thumbnail({ src, source }: { src: string | null; source: LinkSource | null }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) return <div className="thumb placeholder" aria-hidden="true">🔗</div>;
-  return <img className="thumb" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
+  const isVideo = source?.kind === "video";
+  if (!src || failed) {
+    return (
+      <div className="thumb placeholder" aria-hidden="true">
+        {source ? <span className="thumb-label">{`${source.name} ${KIND_LABEL[source.kind]}`.trim()}</span> : "🔗"}
+        {isVideo && <span className="play-badge">▶</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="thumb-wrap">
+      <img className="thumb" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      {isVideo && <span className="play-badge">▶</span>}
+    </div>
+  );
 }

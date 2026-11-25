@@ -4,16 +4,17 @@ import { LinkCard } from "./LinkCard";
 
 interface LinkListProps {
   library: Library;
+  onOpen(link: Link): void;
   onEdit(link: Link): void;
 }
 
-export function LinkList({ library, onEdit }: LinkListProps) {
+export function LinkList({ library, onOpen, onEdit }: LinkListProps) {
   if (library.error) return <p className="empty error">Couldn't load your links: {library.error}</p>;
   if (library.links.length === 0) return library.loading ? <p className="empty">Loading…</p> : <EmptyState library={library} />;
   return (
     <section className="list" aria-busy={library.loading}>
       {library.links.map((link) => (
-        <LinkCard key={link.id} link={link} onEdit={() => onEdit(link)} onTagClick={library.setText} />
+        <LinkCard key={link.id} link={link} onOpen={() => onOpen(link)} onEdit={() => onEdit(link)} onTagClick={library.setText} />
       ))}
     </section>
   );

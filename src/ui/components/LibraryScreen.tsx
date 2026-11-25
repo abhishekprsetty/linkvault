@@ -12,12 +12,14 @@ import { AccountSheet } from "./AccountSheet";
 import { CategoryChips } from "./CategoryChips";
 import { EditLinkSheet } from "./EditLinkSheet";
 import { LinkList } from "./LinkList";
+import { LinkPreviewSheet } from "./LinkPreviewSheet";
 import { SaveLinkSheet } from "./SaveLinkSheet";
 
 type Sheet =
   | { kind: "none" }
   | { kind: "save"; initial: SharedContent | null }
   | { kind: "edit"; link: Link }
+  | { kind: "preview"; link: Link }
   | { kind: "account" };
 
 interface LibraryScreenProps {
@@ -85,7 +87,7 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
         aria-label="Search links"
       />
       <CategoryChips selected={library.category} onSelect={library.setCategory} />
-      <LinkList library={library} onEdit={(link) => setSheet({ kind: "edit", link })} />
+      <LinkList library={library} onOpen={(link) => setSheet({ kind: "preview", link })} onEdit={(link) => setSheet({ kind: "edit", link })} />
       <button type="button" className="fab" onClick={() => setSheet({ kind: "save", initial: null })} aria-label="Add a link">
         +
       </button>
@@ -96,6 +98,14 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
           onSave={(edit) => reportErrors("save changes", () => handleEdit(sheet.link.id, edit))()}
           onDelete={reportErrors("delete", () => handleDelete(sheet.link.id))}
           onRetag={reportErrors("tag this link", () => handleRetag(sheet.link.id))}
+          onClose={close}
+        />
+      )}
+      {sheet.kind === "preview" && (
+        <LinkPreviewSheet
+          link={sheet.link}
+          onEdit={() => setSheet({ kind: "edit", link: sheet.link })}
+          onTagClick={(tag) => (close(), library.setText(tag))}
           onClose={close}
         />
       )}
