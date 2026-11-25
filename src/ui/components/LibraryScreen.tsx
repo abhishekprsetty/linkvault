@@ -8,12 +8,17 @@ import { saveMessage } from "../format";
 import { useLibrary } from "../hooks/useLibrary";
 import { usePendingSync } from "../hooks/usePendingSync";
 import { useToast } from "../hooks/useToast";
+import { AccountSheet } from "./AccountSheet";
 import { CategoryChips } from "./CategoryChips";
 import { EditLinkSheet } from "./EditLinkSheet";
 import { LinkList } from "./LinkList";
 import { SaveLinkSheet } from "./SaveLinkSheet";
 
-type Sheet = { kind: "none" } | { kind: "save"; initial: SharedContent | null } | { kind: "edit"; link: Link };
+type Sheet =
+  | { kind: "none" }
+  | { kind: "save"; initial: SharedContent | null }
+  | { kind: "edit"; link: Link }
+  | { kind: "account" };
 
 interface LibraryScreenProps {
   email: string;
@@ -66,8 +71,8 @@ export function LibraryScreen({ email, incomingShare }: LibraryScreenProps) {
       <header className="topbar">
         <h1>LinkVault</h1>
         {sync.pending > 0 && <span className="chip warn">{sync.pending} waiting to sync</span>}
-        <button type="button" className="link-button" onClick={() => deps.auth.signOut()} title={email}>
-          Sign out
+        <button type="button" className="link-button" onClick={() => setSheet({ kind: "account" })} title={email}>
+          Account
         </button>
       </header>
       <input
@@ -92,6 +97,9 @@ export function LibraryScreen({ email, incomingShare }: LibraryScreenProps) {
           onRetag={reportErrors("tag this link", () => handleRetag(sheet.link.id))}
           onClose={close}
         />
+      )}
+      {sheet.kind === "account" && (
+        <AccountSheet email={email} onPasswordSet={() => (close(), toast.show("Password set. Sign in with it on your other devices"))} onClose={close} />
       )}
       {toast.message && <div className="toast" role="status">{toast.message}</div>}
     </main>

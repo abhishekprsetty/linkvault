@@ -5,6 +5,7 @@ import { type LinkRow, toLink } from "../../src/infrastructure/linkRow";
 import { PENDING_QUEUE_KEY, StoragePendingQueue } from "../../src/infrastructure/storagePendingQueue";
 import { readConfig } from "../../src/config/env";
 import { assertEnriched } from "../../src/infrastructure/supabaseEnricher";
+import { toAuthError } from "../../src/infrastructure/supabaseAuth";
 import { aNewLink } from "../support/fakes";
 
 class MemoryStorage implements Storage {
@@ -118,5 +119,18 @@ describe("assertEnriched", () => {
 
   it.each(["metadata-only", "not-found", undefined] as const)("rejects %s", (outcome) => {
     expect(() => assertEnriched(outcome)).toThrow(BackendError);
+  });
+});
+
+describe("toAuthError", () => {
+  it("explains the email limit and points to password sign-in", () => {
+    const error = toAuthError({ message: "email rate limit exceeded", code: "over_email_send_rate_limit" });
+
+    expect(error).toBeInstanceOf(BackendError);
+    expect(error.message).toMatch(/Sign in with your password/);
+  });
+
+  it("keeps Supabase's message for codes it does not know", () => {
+    expect(toAuthError({ message: "Something new", code: "unknown_code" }).message).toBe("Something new");
   });
 });
