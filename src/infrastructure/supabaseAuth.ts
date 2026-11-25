@@ -6,6 +6,8 @@ export interface AuthService {
   onChange(listener: (session: Session | null) => void): () => void;
   /** Signs in with no email sent, so it never counts toward Supabase's email limit. */
   signInWithPassword(email: string, password: string): Promise<void>;
+  /** Creates an account and signs it in; no confirmation email is sent (confirmations are off). */
+  signUp(email: string, password: string): Promise<void>;
   /** Backup sign-in by emailed link; limited to a few emails per hour on Supabase's free mailer. */
   sendMagicLink(email: string): Promise<void>;
   /** Sets or changes the signed-in user's password. */
@@ -18,7 +20,9 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   invalid_credentials: "Wrong email or password. If you haven't set a password yet, use the email link once.",
   over_email_send_rate_limit: "Too many sign-in emails this hour. Sign in with your password instead, or try again later.",
   same_password: "That is already your password.",
-  signup_disabled: "There's no LinkVault account for this email. Check for typos, or use the email you first signed in with.",
+  signup_disabled: "New accounts are not being accepted right now.",
+  user_already_exists: "An account with this email already exists. Sign in instead.",
+  email_address_invalid: "That email address doesn't look valid.",
   weak_password: "Choose a longer, less common password.",
 };
 
@@ -41,6 +45,13 @@ export class SupabaseAuth implements AuthService {
   async signInWithPassword(email: string, password: string): Promise<void> {
     const { error } = await this.db.auth.signInWithPassword({ email, password });
     if (error) throw toAuthError(error);
+  }
+
+  async signUp(email: string, password: string): Promise<void> {
+    const { data, error } = await this.db.auth.signUp({ email, password, options: { emailRedirectTo: this.redirectUrl } });
+    if (error) throw toAuthError(error);
+    // With confirmations on, Supabase returns no session and emails a link instead.
+    if (!data.session) throw new BackendError("Check your email to confirm your account, then sign in.");
   }
 
   async sendMagicLink(email: string): Promise<void> {

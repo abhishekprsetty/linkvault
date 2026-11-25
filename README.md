@@ -4,7 +4,8 @@ Save links from Instagram, LinkedIn, YouTube or anywhere else straight from your
 Each link gets a title, a one-line summary, a category and tags written by a free open-source model (on Groq), and you can search all of it later.
 
 - **Capture:** an installable PWA that appears in Android's Share menu.
-- **Store:** Supabase Postgres, private to you (row-level security), synced across devices.
+- **Accounts:** anyone can create one with email + password (no confirmation email); each account sees only its own links.
+- **Store:** Supabase Postgres with row-level security, synced across devices.
 - **Enrich:** a Supabase Edge Function fetches the page's title and thumbnail, then asks an LLM to file it.
 - **Search:** full-text search over title, tags, summary and your note, plus category filters.
 - **Offline:** links shared without a connection wait on the phone and sync when you're back online.
@@ -52,7 +53,7 @@ vercel --prod
 `vercel.json` already routes `/share` and other paths to the app. Any static host with HTTPS works the same way.
 
 ### 4. Install on your Android phone
-1. Open the deployed URL in **Chrome** and sign in with the emailed link.
+1. Open the deployed URL in **Chrome** and create an account (email + password).
 2. Chrome menu **⋮ → Add to Home screen → Install**.
 3. In Instagram, LinkedIn or YouTube tap **Share → LinkVault**. (It appears only after installing.)
 

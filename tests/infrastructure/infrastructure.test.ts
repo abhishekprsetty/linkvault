@@ -130,10 +130,12 @@ describe("toAuthError", () => {
     expect(error.message).toMatch(/Sign in with your password/);
   });
 
-  it("explains a closed sign-up as an unknown email", () => {
-    const error = toAuthError({ message: "Signups not allowed for this instance", code: "signup_disabled" });
-
-    expect(error.message).toMatch(/no LinkVault account for this email/);
+  it.each([
+    ["user_already_exists", /already exists. Sign in instead/],
+    ["signup_disabled", /not being accepted/],
+    ["invalid_credentials", /Wrong email or password/],
+  ])("explains %s", (code, message) => {
+    expect(toAuthError({ message: "raw", code }).message).toMatch(message);
   });
 
   it("keeps Supabase's message for codes it does not know", () => {

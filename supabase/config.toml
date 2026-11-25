@@ -389,14 +389,16 @@ project_id = "dpjcbjgvhvnazimovkty"
 [remotes.production.auth]
 site_url = "https://linkvault-five-ashy.vercel.app"
 additional_redirect_urls = ["https://linkvault-five-ashy.vercel.app/**"]
-# Personal app: only the existing account may sign in. Set to true briefly to add an account.
-enable_signup = false
+# Anyone may create an account; row-level security keeps each account's links private.
+enable_signup = true
 
 [remotes.production.auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
 
 [remotes.production.auth.email]
-enable_confirmations = true
+# Off so that sign-up sends no email: Supabase's free mailer allows only ~2 emails an hour.
+# Trade-off: addresses are not verified. Turn on (with custom SMTP) if that starts to matter.
+enable_confirmations = false
 max_frequency = "1m0s"
 otp_length = 8

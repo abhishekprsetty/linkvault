@@ -34,5 +34,10 @@ Settled choices. Change one only with a new entry that says why.
 - **Chose:** `domain` (pure) ← `application` (use cases + ports) ← `infrastructure` (Supabase adapters) ← `ui` (React); wired only in `src/composition.ts`.
 - **Constraint:** `domain` and `application` import no framework code. The edge function follows the same split: pure `_shared/*.ts` modules plus adapters.
 
+### D9. Open sign-up with email + password, no confirmation email
+- **Chose:** Anyone can create an account with email + password and is signed in at once; the email link stays as a backup and for forgotten passwords. Sign-out ends only the current device's session. **Over:** email-link-only sign-in, confirmation emails, closed sign-ups.
+- **Why:** Supabase's free mailer sends ~2 emails per hour per project, so any flow that emails on every sign-in or sign-up breaks with more than one user.
+- **Constraint:** Email addresses are not verified. Each account sees only its own links (row-level security). All users share one Groq free tier (~1,000 tagged links/day); links still save untagged beyond it. Add custom SMTP before turning confirmations on.
+
 ### D8. Dependency age
 - **Chose:** Exact pins for the Claude SDK, at a release at least a day old. **Why:** Deno's minimum-dependency-age policy rejects fresh releases, and that delay is a sensible supply-chain guard.
