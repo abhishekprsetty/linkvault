@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH, type PasswordProblem, looksLikeEmail, passwordProblem } from "../../domain/credentials";
-import { type SharedContent, parseSharedContent } from "../../domain/sharedContent";
+import { parseSharedContent } from "../../domain/sharedContent";
 import type { AuthService } from "../../infrastructure/supabaseAuth";
 import { useDeps } from "../deps";
 
@@ -53,7 +53,7 @@ function runMode(auth: AuthService, mode: Mode, form: Credentials): Promise<void
   return auth.sendMagicLink(email);
 }
 
-export function SignInScreen({ keptShare }: { keptShare: SharedContent | null }) {
+export function SignInScreen({ linkKept: shareKept }: { linkKept: boolean }) {
   const { auth, queue } = useDeps();
   const [mode, setMode] = useState<Mode>("sign-in");
   const [form, setForm] = useState<Credentials>({ email: "", password: "", confirmation: "" });
@@ -93,7 +93,7 @@ export function SignInScreen({ keptShare }: { keptShare: SharedContent | null })
 
   if (status.kind === "link-sent") {
     return (
-      <SignInFrame keptLink={Boolean(keptShare) || linkKept}>
+      <SignInFrame keptLink={shareKept || linkKept}>
         <p>
           Check <strong>{status.email}</strong> for a sign-in link. {LINK_SENT_HINT}
         </p>
@@ -102,7 +102,7 @@ export function SignInScreen({ keptShare }: { keptShare: SharedContent | null })
   }
 
   return (
-    <SignInFrame keptLink={Boolean(keptShare) || linkKept}>
+    <SignInFrame keptLink={shareKept || linkKept}>
       <ModeTabs mode={mode} onSwitch={switchTo} />
       <form className="form" onSubmit={submit} noValidate>
         <TextField label="Email" type="text" autoComplete="username" value={form.email} onChange={update("email")} />

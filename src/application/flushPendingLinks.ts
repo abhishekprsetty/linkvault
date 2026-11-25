@@ -4,6 +4,7 @@ import type { SaveLinkDeps } from "./saveLink";
 import { saveLink } from "./saveLink";
 
 export interface FlushResult {
+  /** Newly added to the library. Links that were already there are removed from the queue but not counted. */
   readonly saved: number;
   readonly rejected: number;
   readonly stillPending: number;
@@ -48,12 +49,13 @@ async function saveInOrder(deps: SaveLinkDeps, links: readonly PendingLink[], pr
     const outcome = await saveLink(deps, link).then(
       (result) => {
         if (result.kind === "saved") progress.enrichments.push(result.enrichment);
-        return result.kind === "queued" ? "offline" : "saved";
+        if (result.kind === "duplicate") return "duplicate" as const;
+        return result.kind === "queued" ? ("offline" as const) : ("saved" as const);
       },
       () => "rejected" as const,
     );
     if (outcome === "offline") return;
     progress.processed += 1;
-    progress[outcome] += 1;
+    if (outcome !== "duplicate") progress[outcome] += 1;
   }
 }

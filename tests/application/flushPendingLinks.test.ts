@@ -62,6 +62,16 @@ describe("flushPendingLinks", () => {
     expect(queue.peekAll()).toEqual([C]);
   });
 
+  it("removes a link that is already in the library without counting it as newly saved", async () => {
+    const repository = new FakeRepository(async () => ({ kind: "duplicate", link: aLink() }));
+    const deps = depsWith(new MemoryQueue([A]), repository);
+
+    const result = await flushPendingLinks(deps, ALICE);
+
+    expect(result).toMatchObject({ saved: 0, rejected: 0, stillPending: 0 });
+    expect(deps.queue.peekAll()).toEqual([]);
+  });
+
   it("does nothing on an empty queue", async () => {
     expect(await flushPendingLinks(depsWith(new MemoryQueue()), ALICE)).toMatchObject({ saved: 0, rejected: 0, stillPending: 0 });
   });
