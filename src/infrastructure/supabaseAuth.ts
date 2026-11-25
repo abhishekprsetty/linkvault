@@ -18,6 +18,7 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   invalid_credentials: "Wrong email or password. If you haven't set a password yet, use the email link once.",
   over_email_send_rate_limit: "Too many sign-in emails this hour. Sign in with your password instead, or try again later.",
   same_password: "That is already your password.",
+  signup_disabled: "There's no LinkVault account for this email. Check for typos, or use the email you first signed in with.",
   weak_password: "Choose a longer, less common password.",
 };
 
