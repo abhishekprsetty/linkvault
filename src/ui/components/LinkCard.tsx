@@ -48,9 +48,12 @@ function StatusOrCategory({ link }: { link: Link }) {
 
 const KIND_LABEL: Record<LinkSource["kind"], string> = { video: "Video", post: "Post", page: "" };
 
+const THUMB_SIZE = 76;
+
 function Thumbnail({ src, source }: { src: string | null; source: LinkSource | null }) {
   const [failed, setFailed] = useState(false);
   const isVideo = source?.kind === "video";
+  if ((!src || failed) && source?.embed?.thumbnail) return <EmbedThumbnail source={source} />;
   if (!src || failed) {
     return (
       <div className="thumb placeholder" aria-hidden="true">
@@ -63,6 +66,33 @@ function Thumbnail({ src, source }: { src: string | null; source: LinkSource | n
     <div className="thumb-wrap">
       <img className="thumb" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       {isVideo && <span className="play-badge">▶</span>}
+    </div>
+  );
+}
+
+/**
+ * A miniature of the site's own embed, cropped to its photo or video, for sites that give apps no
+ * image (Instagram). It is decorative: lazy-loaded, not focusable, and taps go to the card.
+ */
+function EmbedThumbnail({ source }: { source: LinkSource }) {
+  const embed = source.embed!;
+  const crop = embed.thumbnail!;
+  const scale = THUMB_SIZE / crop.frameWidth;
+  return (
+    <div className="thumb thumb-embed" aria-hidden="true">
+      <iframe
+        src={embed.src}
+        title=""
+        tabIndex={-1}
+        loading="lazy"
+        scrolling="no"
+        style={{
+          width: crop.frameWidth,
+          height: crop.frameWidth + crop.cropTop,
+          transform: `scale(${scale}) translateY(-${crop.cropTop}px)`,
+        }}
+      />
+      {source.kind === "video" && <span className="play-badge">▶</span>}
     </div>
   );
 }

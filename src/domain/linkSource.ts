@@ -15,6 +15,11 @@ export interface Embed {
   readonly src: string;
   /** Height divided by width, for sizing the frame before it loads. */
   readonly aspect: number;
+  /**
+   * For sites that give apps no image (Instagram): how to show the embed itself as a list thumbnail,
+   * by rendering it at `frameWidth` and cropping off the `cropTop` pixels of header above the media.
+   */
+  readonly thumbnail?: { readonly frameWidth: number; readonly cropTop: number };
 }
 
 interface SourceRule {
@@ -26,6 +31,8 @@ interface SourceRule {
 
 const VIDEO_ASPECT = 9 / 16;
 const INSTAGRAM_ASPECT = 1.45;
+// Instagram's embed puts a ~54px account header above a square photo or video.
+const INSTAGRAM_THUMBNAIL = { frameWidth: 320, cropTop: 54 } as const;
 const TIKTOK_ASPECT = 1.78;
 
 const RULES: readonly SourceRule[] = [
@@ -47,7 +54,8 @@ const RULES: readonly SourceRule[] = [
       if (!type || !code) return null;
       const kind = type === "p" ? "post" : "video";
       const path = type === "p" ? "p" : "reel";
-      return { kind, embed: { src: `https://www.instagram.com/${path}/${code}/embed/captioned/`, aspect: INSTAGRAM_ASPECT } };
+      const src = `https://www.instagram.com/${path}/${code}/embed/captioned/`;
+      return { kind, embed: { src, aspect: INSTAGRAM_ASPECT, thumbnail: INSTAGRAM_THUMBNAIL } };
     },
   },
   {
