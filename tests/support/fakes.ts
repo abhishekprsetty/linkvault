@@ -1,5 +1,6 @@
 import type { InsertResult, LinkEnricher, LinkRepository, PendingLinkQueue } from "../../src/application/ports";
 import type { Link, LinkEdit, NewLink } from "../../src/domain/link";
+import type { PendingLink } from "../../src/domain/pendingLink";
 import type { SearchCriteria } from "../../src/domain/searchQuery";
 
 export function aLink(overrides: Partial<Link> = {}): Link {
@@ -21,8 +22,11 @@ export function aLink(overrides: Partial<Link> = {}): Link {
   };
 }
 
-export function aNewLink(url = "https://example.com/a"): NewLink {
-  return { url, sharedText: null, note: null };
+export const ALICE = "user-alice";
+export const BOB = "user-bob";
+
+export function aNewLink(url = "https://example.com/a", ownerId: string | null = ALICE): PendingLink {
+  return { url, sharedText: null, note: null, ownerId };
 }
 
 type InsertBehaviour = (link: NewLink) => Promise<InsertResult>;
@@ -65,14 +69,14 @@ export class FakeEnricher implements LinkEnricher {
 }
 
 export class MemoryQueue implements PendingLinkQueue {
-  constructor(private items: NewLink[] = []) {}
-  add(link: NewLink): void {
+  constructor(private items: PendingLink[] = []) {}
+  add(link: PendingLink): void {
     this.items.push(link);
   }
-  peekAll(): NewLink[] {
+  peekAll(): PendingLink[] {
     return [...this.items];
   }
-  replaceAll(links: readonly NewLink[]): void {
+  replaceAll(links: readonly PendingLink[]): void {
     this.items = [...links];
   }
 }

@@ -14,6 +14,14 @@ describe("saveLink", () => {
     expect(deps.enricher.enrichedIds).toEqual(["id-1"]);
   });
 
+  it("never sends the owner to the database: the database takes it from the session", async () => {
+    const deps = { repository: new FakeRepository(), enricher: new FakeEnricher(), queue: new MemoryQueue() };
+
+    await saveLink(deps, aNewLink());
+
+    expect(deps.repository.inserted[0]).not.toHaveProperty("ownerId");
+  });
+
   it("keeps the link when enrichment fails", async () => {
     const deps = { repository: new FakeRepository(), enricher: new FakeEnricher(true), queue: new MemoryQueue() };
 
@@ -44,6 +52,7 @@ describe("saveLink", () => {
 
     expect(result).toEqual({ kind: "queued" });
     expect(deps.queue.peekAll()).toEqual([aNewLink()]);
+    expect(deps.queue.peekAll()[0]?.ownerId).toBe("user-alice");
   });
 
   it("surfaces backend errors instead of queueing", async () => {

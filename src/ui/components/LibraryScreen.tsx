@@ -21,15 +21,16 @@ type Sheet =
   | { kind: "account" };
 
 interface LibraryScreenProps {
+  userId: string;
   email: string;
   incomingShare: SharedContent | null;
 }
 
-export function LibraryScreen({ email, incomingShare }: LibraryScreenProps) {
+export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenProps) {
   const deps = useDeps();
   const library = useLibrary();
   const toast = useToast();
-  const sync = usePendingSync((message) => (toast.show(message), library.reload()), library.reload);
+  const sync = usePendingSync(userId, { onSynced: (message) => (toast.show(message), library.reload()), onEnriched: library.reload });
   const [sheet, setSheet] = useState<Sheet>(incomingShare ? { kind: "save", initial: incomingShare } : { kind: "none" });
   const close = () => setSheet({ kind: "none" });
 
@@ -38,7 +39,7 @@ export function LibraryScreen({ email, incomingShare }: LibraryScreenProps) {
     work().catch((error: Error) => toast.show(`Couldn't ${action}: ${error.message}`));
 
   async function handleSave(link: NewLink) {
-    const result = await saveLink(deps, link);
+    const result = await saveLink(deps, { ...link, ownerId: userId });
     toast.show(saveMessage(result));
     close();
     sync.refresh();

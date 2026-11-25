@@ -1,4 +1,5 @@
 import type { Link, LinkEdit, NewLink } from "../domain/link";
+import type { PendingLink } from "../domain/pendingLink";
 import type { SearchCriteria } from "../domain/searchQuery";
 
 export type InsertResult =
@@ -18,9 +19,9 @@ export interface LinkEnricher {
   enrich(id: string): Promise<void>;
 }
 
-/** Links captured while offline (or signed out), waiting to be saved. */
+/** Links captured while offline (or signed out), waiting on this device to be saved, each with its owner. */
 export interface PendingLinkQueue {
-  add(link: NewLink): void;
-  peekAll(): NewLink[];
-  replaceAll(links: readonly NewLink[]): void;
+  add(link: PendingLink): void;
+  peekAll(): PendingLink[];
+  replaceAll(links: readonly PendingLink[]): void;
 }

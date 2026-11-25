@@ -1,5 +1,6 @@
-import type { Link, NewLink } from "../domain/link";
+import type { Link } from "../domain/link";
 import { OfflineError } from "../domain/errors";
+import { type PendingLink, withoutOwner } from "../domain/pendingLink";
 import type { LinkEnricher, LinkRepository, PendingLinkQueue } from "./ports";
 
 export interface SaveLinkDeps {
@@ -16,11 +17,12 @@ export type SaveLinkResult =
 /**
  * Saves a link and starts enrichment without waiting for it, so the user is not held up by the AI.
  * `enrichment` resolves to false (never rejects) when it fails: the link is kept either way.
- * Offline saves are queued rather than lost.
+ * Offline saves are queued, with their owner, rather than lost. The owner of a saved row is set by
+ * the database from the signed-in session, never from the client.
  */
-export async function saveLink(deps: SaveLinkDeps, link: NewLink): Promise<SaveLinkResult> {
+export async function saveLink(deps: SaveLinkDeps, link: PendingLink): Promise<SaveLinkResult> {
   try {
-    const result = await deps.repository.insert(link);
+    const result = await deps.repository.insert(withoutOwner(link));
     if (result.kind === "duplicate") return result;
     return { kind: "saved", link: result.link, enrichment: tryEnrich(deps.enricher, result.link.id) };
   } catch (error) {

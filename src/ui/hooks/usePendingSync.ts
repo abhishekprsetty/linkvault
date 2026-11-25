@@ -1,34 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushPendingLinks } from "../../application/flushPendingLinks";
+import { flushPendingLinks, pendingCountFor } from "../../application/flushPendingLinks";
 import { useDeps } from "../deps";
 
-/** Saves queued links when the app opens and whenever the phone comes back online. */
-export function usePendingSync(
-  onSynced: (message: string) => void,
-  onEnriched: () => void,
-): { pending: number; refresh(): void } {
+interface SyncCallbacks {
+  onSynced(message: string): void;
+  onEnriched(): void;
+}
+
+/**
+ * Saves the signed-in account's queued links when the app opens and whenever the device comes back
+ * online. Links another account queued on this device are left for that account.
+ */
+export function usePendingSync(ownerId: string, callbacks: SyncCallbacks): { pending: number; refresh(): void } {
   const deps = useDeps();
-  const [pending, setPending] = useState(() => deps.queue.peekAll().length);
+  const countMine = useCallback(() => pendingCountFor(deps.queue, ownerId), [deps, ownerId]);
+  const [pending, setPending] = useState(countMine);
   const running = useRef(false);
-  // Held in a ref so a new callback each render does not re-run the sync effect.
-  const onSyncedRef = useRef(onSynced);
-  onSyncedRef.current = onSynced;
-  const onEnrichedRef = useRef(onEnriched);
-  onEnrichedRef.current = onEnriched;
+  // Held in a ref so new callbacks each render do not re-run the sync effect.
+  const callbacksRef = useRef(callbacks);
+  callbacksRef.current = callbacks;
 
   const sync = useCallback(async () => {
-    if (running.current || deps.queue.peekAll().length === 0) return;
+    if (running.current || countMine() === 0) return;
     running.current = true;
     try {
-      const result = await flushPendingLinks(deps);
-      if (result.saved > 0) onSyncedRef.current(`Saved ${result.saved} link${result.saved === 1 ? "" : "s"} from offline`);
-      if (result.rejected > 0) onSyncedRef.current(`${result.rejected} queued link(s) could not be saved`);
-      void result.enrichmentsSettled.then(() => result.saved > 0 && onEnrichedRef.current());
+      const result = await flushPendingLinks(deps, ownerId);
+      const { onSynced } = callbacksRef.current;
+      if (result.saved > 0) onSynced(`Saved ${result.saved} link${result.saved === 1 ? "" : "s"} from offline`);
+      if (result.rejected > 0) onSynced(`${result.rejected} queued link(s) could not be saved`);
+      void result.enrichmentsSettled.then(() => result.saved > 0 && callbacksRef.current.onEnriched());
     } finally {
       running.current = false;
-      setPending(deps.queue.peekAll().length);
+      setPending(countMine());
     }
-  }, [deps]);
+  }, [deps, ownerId, countMine]);
 
   useEffect(() => {
     void sync();
@@ -36,6 +41,6 @@ export function usePendingSync(
     return () => window.removeEventListener("online", sync);
   }, [sync]);
 
-  const refresh = useCallback(() => setPending(deps.queue.peekAll().length), [deps]);
+  const refresh = useCallback(() => setPending(countMine()), [countMine]);
   return { pending, refresh };
 }

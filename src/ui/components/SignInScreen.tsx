@@ -66,7 +66,7 @@ export function SignInScreen({ keptShare }: { keptShare: SharedContent | null })
   function keepPastedLink(): boolean {
     const pastedLink = parseSharedContent({ text: form.email });
     if (!pastedLink) return false;
-    queue.add({ ...pastedLink, note: null });
+    queue.add({ ...pastedLink, note: null, ownerId: null });
     update("email")("");
     setLinkKept(true);
     return true;

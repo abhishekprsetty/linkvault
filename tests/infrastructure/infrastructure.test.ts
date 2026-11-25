@@ -6,7 +6,7 @@ import { PENDING_QUEUE_KEY, StoragePendingQueue } from "../../src/infrastructure
 import { readConfig } from "../../src/config/env";
 import { assertEnriched } from "../../src/infrastructure/supabaseEnricher";
 import { toAuthError } from "../../src/infrastructure/supabaseAuth";
-import { aNewLink } from "../support/fakes";
+import { BOB, aNewLink } from "../support/fakes";
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
@@ -89,9 +89,24 @@ describe("StoragePendingQueue", () => {
 
   it("ignores corrupt stored data", () => {
     const storage = new MemoryStorage();
-    storage.setItem(PENDING_QUEUE_KEY, '[{"nope":1}, {"url":"https://ok.com","sharedText":null,"note":null}]');
+    storage.setItem(PENDING_QUEUE_KEY, '[{"nope":1}, {"url":"https://ok.com","sharedText":null,"note":null,"ownerId":"user-alice"}]');
 
     expect(new StoragePendingQueue(storage).peekAll()).toEqual([aNewLink("https://ok.com")]);
+  });
+
+  it("treats links queued before owners were recorded as shared while signed out", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(PENDING_QUEUE_KEY, '[{"url":"https://old.com","sharedText":null,"note":null}]');
+
+    expect(new StoragePendingQueue(storage).peekAll()).toEqual([aNewLink("https://old.com", null)]);
+  });
+
+  it("keeps the same URL for two accounts", () => {
+    const queue = new StoragePendingQueue(new MemoryStorage());
+    queue.add(aNewLink("https://same.com/"));
+    queue.add(aNewLink("https://same.com/", BOB));
+
+    expect(queue.peekAll()).toHaveLength(2);
   });
 
   it("works with no storage at all", () => {

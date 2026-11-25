@@ -1,5 +1,5 @@
 import type { PendingLinkQueue } from "../application/ports";
-import type { NewLink } from "../domain/link";
+import { type PendingLink, pendingKey } from "../domain/pendingLink";
 
 export const PENDING_QUEUE_KEY = "linkvault.pending.v1";
 
@@ -8,26 +8,26 @@ export const PENDING_QUEUE_KEY = "linkvault.pending.v1";
  * If storage is unavailable (private mode, quota), it degrades to memory for this session.
  */
 export class StoragePendingQueue implements PendingLinkQueue {
-  private memory: NewLink[] = [];
+  private memory: PendingLink[] = [];
 
   constructor(private readonly storage: Storage | null) {}
 
-  add(link: NewLink): void {
+  add(link: PendingLink): void {
     const items = this.peekAll();
-    if (items.some((item) => item.url === link.url)) return;
+    if (items.some((item) => pendingKey(item) === pendingKey(link))) return;
     this.replaceAll([...items, link]);
   }
 
-  peekAll(): NewLink[] {
+  peekAll(): PendingLink[] {
     try {
       const raw = this.storage?.getItem(PENDING_QUEUE_KEY);
-      return raw ? (JSON.parse(raw) as NewLink[]).filter(isNewLink) : [...this.memory];
+      return raw ? (JSON.parse(raw) as unknown[]).filter(isStoredLink).map(withOwnerField) : [...this.memory];
     } catch {
       return [...this.memory];
     }
   }
 
-  replaceAll(links: readonly NewLink[]): void {
+  replaceAll(links: readonly PendingLink[]): void {
     this.memory = [...links];
     try {
       this.storage?.setItem(PENDING_QUEUE_KEY, JSON.stringify(links));
@@ -37,6 +37,13 @@ export class StoragePendingQueue implements PendingLinkQueue {
   }
 }
 
-function isNewLink(value: unknown): value is NewLink {
-  return typeof value === "object" && value !== null && typeof (value as NewLink).url === "string";
+type StoredLink = Omit<PendingLink, "ownerId"> & { ownerId?: string | null };
+
+function isStoredLink(value: unknown): value is StoredLink {
+  return typeof value === "object" && value !== null && typeof (value as StoredLink).url === "string";
+}
+
+// Links queued before owners were recorded have no ownerId: treat them as shared while signed out.
+function withOwnerField(link: StoredLink): PendingLink {
+  return { url: link.url, sharedText: link.sharedText ?? null, note: link.note ?? null, ownerId: link.ownerId ?? null };
 }
