@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import type { Classification } from "../../supabase/functions/_shared/classification.ts";
+import {
+  type EnrichDeps,
+  type Enrichment,
+  type EnrichmentStore,
+  type StoredLink,
+  enrichLink,
+} from "../../supabase/functions/_shared/enrichLink.ts";
+import { EMPTY_METADATA, type PageMetadata } from "../../supabase/functions/_shared/metadata.ts";
+
+const LINK: StoredLink = { id: "1", url: "https://youtu.be/abc", sharedText: "Kafka in 5 min", note: "for interview prep" };
+const METADATA: PageMetadata = { title: "Kafka Explained", description: "By Chan", imageUrl: "https://i/t.jpg", siteName: "YouTube" };
+const CLASSIFICATION: Classification = { title: "AI title", category: "Tech", tags: ["kafka"], summary: "Explains Kafka." };
+
+class FakeStore implements EnrichmentStore {
+  saved: Enrichment | null = null;
+  metadataOnly: PageMetadata | null = null;
+  constructor(private readonly link: StoredLink | null = LINK) {}
+  async load() {
+    return this.link;
+  }
+  async saveEnrichment(_id: string, e: Enrichment) {
+    this.saved = e;
+  }
+  async saveMetadataOnly(_id: string, m: PageMetadata) {
+    this.metadataOnly = m;
+  }
+}
+
+function deps(overrides: Partial<EnrichDeps> = {}): EnrichDeps & { store: FakeStore } {
+  return {
+    store: new FakeStore(),
+    fetchMetadata: async () => METADATA,
+    classify: async () => CLASSIFICATION,
+    ...overrides,
+  } as EnrichDeps & { store: FakeStore };
+}
+
+describe("enrichLink", () => {
+  it("saves metadata plus classification, preferring the page's own title", async () => {
+    const d = deps();
+
+    expect(await enrichLink(d, "1")).toBe("enriched");
+    expect(d.store.saved).toEqual({ ...METADATA, category: "Tech", tags: ["kafka"], summary: "Explains Kafka." });
+  });
+
+  it("uses the AI title when the page has none", async () => {
+    const d = deps({ fetchMetadata: async () => EMPTY_METADATA });
+
+    await enrichLink(d, "1");
+
+    expect(d.store.saved?.title).toBe("AI title");
+  });
+
+  it.each([
+    ["Instagram", "instagram.com"],
+    ["LinkedIn", "linkedin.com"],
+    ["Eng Blog", "Eng Blog"],
+  ])("replaces a generic page title %j with the AI title", async (title, siteName) => {
+    const d = deps({ fetchMetadata: async () => ({ ...EMPTY_METADATA, title, siteName }) });
+
+    await enrichLink(d, "1");
+
+    expect(d.store.saved?.title).toBe("AI title");
+  });
+
+  it("passes shared text and the note to the classifier", async () => {
+    let seen: unknown = null;
+    const d = deps({ classify: async (input) => ((seen = input), CLASSIFICATION) });
+
+    await enrichLink(d, "1");
+
+    expect(seen).toEqual({ url: LINK.url, metadata: METADATA, sharedText: LINK.sharedText, note: LINK.note });
+  });
+
+  it("keeps the metadata when classification fails", async () => {
+    const d = deps({ classify: async () => Promise.reject(new Error("refused")) });
+
+    expect(await enrichLink(d, "1")).toBe("metadata-only");
+    expect(d.store.metadataOnly).toEqual(METADATA);
+    expect(d.store.saved).toBeNull();
+  });
+
+  it("reports a link it cannot see (missing, or another user's)", async () => {
+    expect(await enrichLink(deps({ store: new FakeStore(null) }), "1")).toBe("not-found");
+  });
+});

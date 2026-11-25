@@ -1,0 +1,37 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Enrichment, EnrichmentStore, StoredLink } from "./enrichLink.ts";
+import type { PageMetadata } from "./metadata.ts";
+
+/** Uses the caller's own JWT, so row-level security limits it to the caller's links. */
+export class SupabaseEnrichmentStore implements EnrichmentStore {
+  constructor(private readonly db: SupabaseClient) {}
+
+  async load(id: string): Promise<StoredLink | null> {
+    const { data, error } = await this.db.from("links").select("id, url, shared_text, note").eq("id", id).maybeSingle();
+    if (error) throw new Error(`load failed: ${error.message}`);
+    return data ? { id: data.id, url: data.url, sharedText: data.shared_text, note: data.note } : null;
+  }
+
+  async saveEnrichment(id: string, e: Enrichment): Promise<void> {
+    await this.write(id, {
+      ...metadataColumns(e),
+      category: e.category,
+      tags: e.tags,
+      summary: e.summary,
+      status: "enriched",
+    });
+  }
+
+  async saveMetadataOnly(id: string, metadata: PageMetadata): Promise<void> {
+    await this.write(id, { ...metadataColumns(metadata), status: "failed" });
+  }
+
+  private async write(id: string, columns: Record<string, unknown>): Promise<void> {
+    const { error } = await this.db.from("links").update(columns).eq("id", id);
+    if (error) throw new Error(`update failed: ${error.message}`);
+  }
+}
+
+function metadataColumns(m: PageMetadata): Record<string, string | null> {
+  return { title: m.title, description: m.description, image_url: m.imageUrl, site_name: m.siteName };
+}

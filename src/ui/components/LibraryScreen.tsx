@@ -1,0 +1,99 @@
+import { useState } from "react";
+import { deleteLink, editLink, retagLink } from "../../application/manageLinks";
+import { saveLink } from "../../application/saveLink";
+import type { Link, LinkEdit, NewLink } from "../../domain/link";
+import type { SharedContent } from "../../domain/sharedContent";
+import { useDeps } from "../deps";
+import { saveMessage } from "../format";
+import { useLibrary } from "../hooks/useLibrary";
+import { usePendingSync } from "../hooks/usePendingSync";
+import { useToast } from "../hooks/useToast";
+import { CategoryChips } from "./CategoryChips";
+import { EditLinkSheet } from "./EditLinkSheet";
+import { LinkList } from "./LinkList";
+import { SaveLinkSheet } from "./SaveLinkSheet";
+
+type Sheet = { kind: "none" } | { kind: "save"; initial: SharedContent | null } | { kind: "edit"; link: Link };
+
+interface LibraryScreenProps {
+  email: string;
+  incomingShare: SharedContent | null;
+}
+
+export function LibraryScreen({ email, incomingShare }: LibraryScreenProps) {
+  const deps = useDeps();
+  const library = useLibrary();
+  const toast = useToast();
+  const sync = usePendingSync((message) => (toast.show(message), library.reload()), library.reload);
+  const [sheet, setSheet] = useState<Sheet>(incomingShare ? { kind: "save", initial: incomingShare } : { kind: "none" });
+  const close = () => setSheet({ kind: "none" });
+
+  // Failures keep the sheet open so nothing typed is lost, and say why in a toast.
+  const reportErrors = (action: string, work: () => Promise<void>) => () =>
+    work().catch((error: Error) => toast.show(`Couldn't ${action}: ${error.message}`));
+
+  async function handleSave(link: NewLink) {
+    const result = await saveLink(deps, link);
+    toast.show(saveMessage(result));
+    close();
+    sync.refresh();
+    library.reload();
+    if (result.kind === "saved") void result.enrichment.then(library.reload);
+  }
+
+  async function handleEdit(id: string, edit: LinkEdit) {
+    await editLink(deps.repository, id, edit);
+    close();
+    library.reload();
+  }
+
+  async function handleRetag(id: string) {
+    await retagLink(deps.enricher, id);
+    close();
+    toast.show("Tagged");
+    library.reload();
+  }
+
+  async function handleDelete(id: string) {
+    await deleteLink(deps.repository, id);
+    close();
+    toast.show("Deleted");
+    library.reload();
+  }
+
+  return (
+    <main className="library">
+      <header className="topbar">
+        <h1>LinkVault</h1>
+        {sync.pending > 0 && <span className="chip warn">{sync.pending} waiting to sync</span>}
+        <button type="button" className="link-button" onClick={() => deps.auth.signOut()} title={email}>
+          Sign out
+        </button>
+      </header>
+      <input
+        className="search"
+        type="search"
+        value={library.text}
+        onChange={(e) => library.setText(e.target.value)}
+        placeholder="Search title, tags, notes…"
+        aria-label="Search links"
+      />
+      <CategoryChips selected={library.category} onSelect={library.setCategory} />
+      <LinkList library={library} onEdit={(link) => setSheet({ kind: "edit", link })} />
+      <button type="button" className="fab" onClick={() => setSheet({ kind: "save", initial: null })} aria-label="Add a link">
+        +
+      </button>
+      {sheet.kind === "save" && <SaveLinkSheet initial={sheet.initial} onSave={(link) => reportErrors("save", () => handleSave(link))()} onClose={close} />}
+      {sheet.kind === "edit" && (
+        <EditLinkSheet
+          link={sheet.link}
+          onSave={(edit) => reportErrors("save changes", () => handleEdit(sheet.link.id, edit))()}
+          onDelete={reportErrors("delete", () => handleDelete(sheet.link.id))}
+          onRetag={reportErrors("tag this link", () => handleRetag(sheet.link.id))}
+          onClose={close}
+        />
+      )}
+      {toast.message && <div className="toast" role="status">{toast.message}</div>}
+    </main>
+  );
+}
