@@ -26,8 +26,8 @@ function EmptyState({ library }: { library: Library }) {
     <div className="empty">
       <p className="empty-title">Your library is empty</p>
       <p>
-        In Instagram, LinkedIn or YouTube tap <strong>Share</strong>, then choose <strong>LinkVault</strong>. Or tap{" "}
-        <strong>+</strong> to paste a link.
+        Tap <strong>+</strong> to paste a link. To save straight from Instagram, LinkedIn or YouTube, see{" "}
+        <strong>Account → Save from other apps</strong>.
       </p>
     </div>
   );

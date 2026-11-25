@@ -57,6 +57,19 @@ vercel --prod
 2. Chrome menu **⋮ → Add to Home screen → Install**.
 3. In Instagram, LinkedIn or YouTube tap **Share → LinkVault**. (It appears only after installing.)
 
+### 5. iPhone and iPad
+Install: open the app in Safari → Share → **Add to Home Screen**. Everything works except joining the
+Share menu, which Apple reserves for native apps. A one-time Shortcut adds it:
+
+1. **Shortcuts** app → **+** → name it **Save to LinkVault**; tap **ⓘ** → turn on **Show in Share Sheet**.
+2. Add **URL Encode** (input: *Shortcut Input*).
+3. Add **Text**: `https://YOUR-APP/share?text=` followed by the *URL Encoded Text*.
+4. Add **Open URLs** (input: *Text*).
+
+Then any app's **Share → Save to LinkVault** opens LinkVault in Safari with the link ready to save.
+Safari keeps its own sign-in, separate from the home-screen app, so sign in once there too.
+The app shows these steps, with the exact address to copy, under **Account → Save from other apps**.
+
 ## Development
 
 ```bash

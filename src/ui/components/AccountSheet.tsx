@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH, type PasswordProblem, passwordProblem } from "../../domain/credentials";
 import { useDeps } from "../deps";
+import { currentPlatform } from "../platform";
+import { SaveFromAppsGuide } from "./SaveFromAppsGuide";
 import { Sheet } from "./Sheet";
 
 interface AccountSheetProps {
@@ -56,10 +58,11 @@ export function AccountSheet({ email, onPasswordSet, onClose }: AccountSheetProp
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Saving…" : "Set password"}
         </button>
-        <button type="button" className="danger" onClick={() => auth.signOut()}>
-          Sign out of this device
-        </button>
       </form>
+      <SaveFromAppsGuide platform={currentPlatform()} origin={window.location.origin} />
+      <button type="button" className="danger full" onClick={() => auth.signOut()}>
+        Sign out of this device
+      </button>
     </Sheet>
   );
 }
