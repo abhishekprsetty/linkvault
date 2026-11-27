@@ -7,6 +7,7 @@ import { DEFAULT_CLAUDE_MODEL, classifyWithClaude } from "../_shared/claudeClass
 import { enrichLink } from "../_shared/enrichLink.ts";
 import { fetchMetadata } from "../_shared/fetchMetadata.ts";
 import { classifyWithOpenAiCompatible } from "../_shared/openAiCompatibleClassifier.ts";
+import { CLASSIFY_RETRY, withRetry } from "../_shared/retry.ts";
 import { SupabaseEnrichmentStore } from "../_shared/supabaseEnrichmentStore.ts";
 
 const CORS_HEADERS = {
@@ -25,8 +26,8 @@ Deno.serve(async (req) => {
   const id = await readId(req);
   if (!id) return json({ error: "Body must be { id: string }" }, 400);
   try {
-    const outcome = await enrichLink(depsFor(req), id);
-    return json({ outcome }, outcome === "not-found" ? 404 : 200);
+    const result = await enrichLink(depsFor(req), id);
+    return json(result, result.outcome === "not-found" ? 404 : 200);
   } catch (error) {
     console.error("enrich failed", { id, error: String(error) });
     return json({ error: "Enrichment failed" }, 500);
@@ -38,7 +39,8 @@ function buildClassifier(): Classify {
   console.log("tagging provider", choice.kind === "openai-compatible" ? choice.config.model : choice.kind);
   switch (choice.kind) {
     case "openai-compatible":
-      return (input) => classifyWithOpenAiCompatible(choice.config, input);
+      // Free tiers (Groq) briefly rate-limit or stall; the Claude SDK below already retries by itself.
+      return withRetry((input: ClassificationInput) => classifyWithOpenAiCompatible(choice.config, input), CLASSIFY_RETRY);
     case "claude": {
       const client = new Anthropic({ apiKey: choice.apiKey });
       return (input) => classifyWithClaude(client, choice.model ?? DEFAULT_CLAUDE_MODEL, input);

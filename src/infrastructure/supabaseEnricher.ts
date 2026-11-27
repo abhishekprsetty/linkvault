@@ -17,13 +17,14 @@ export class SupabaseEnricher implements LinkEnricher {
   constructor(private readonly db: SupabaseClient) {}
 
   async enrich(id: string): Promise<void> {
-    const { data, error } = await this.db.functions.invoke<{ outcome: EnrichOutcome }>(ENRICH_FUNCTION, { body: { id } });
+    const { data, error } = await this.db.functions.invoke<{ outcome: EnrichOutcome; reason?: string }>(ENRICH_FUNCTION, { body: { id } });
     if (error) throw new BackendError(`Enrichment failed: ${error.message}`, error);
-    assertEnriched(data?.outcome);
+    assertEnriched(data?.outcome, data?.reason);
   }
 }
 
-export function assertEnriched(outcome: EnrichOutcome | undefined): void {
+export function assertEnriched(outcome: EnrichOutcome | undefined, reason?: string): void {
   if (outcome === "enriched") return;
-  throw new BackendError(outcome ? OUTCOME_ERRORS[outcome] : "unexpected response from the enrich function");
+  const message = outcome ? OUTCOME_ERRORS[outcome] : "unexpected response from the enrich function";
+  throw new BackendError(reason ? `${message} (${reason})` : message);
 }

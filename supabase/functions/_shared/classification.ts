@@ -32,10 +32,19 @@ export const LenientClassificationSchema = ClassificationSchema.extend({ categor
 export type RawClassification = z.infer<typeof LenientClassificationSchema>;
 
 export class ClassificationError extends Error {
-  constructor(message: string) {
+  /** True when trying again shortly may succeed: rate limits and the provider's own server errors. */
+  readonly transient: boolean;
+
+  constructor(message: string, options: { transient?: boolean } = {}) {
     super(message);
     this.name = "ClassificationError";
+    this.transient = options.transient ?? false;
   }
+}
+
+/** HTTP statuses that mean "busy or broken right now", not "this request is wrong". */
+export function isTransientStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
 }
 
 /** JSON Schema for providers with schema-constrained output (OpenAI-compatible `json_schema`, strict mode). */

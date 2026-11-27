@@ -33,22 +33,39 @@ export interface EnrichDeps {
 
 export type EnrichOutcome = "enriched" | "metadata-only" | "not-found";
 
+export interface EnrichResult {
+  readonly outcome: EnrichOutcome;
+  /** Why AI tagging failed, short and safe to show the user (never contains secrets). */
+  readonly reason?: string;
+}
+
+const MAX_REASON_CHARS = 200;
+
+/** Turns a tagging failure into something a person can act on. */
+export function failureReason(error: unknown): string {
+  const name = (error as { name?: string })?.name;
+  if (name === "TimeoutError" || name === "AbortError") return "the AI service took too long to answer";
+  const message = error instanceof Error ? error.message : String(error);
+  return message.slice(0, MAX_REASON_CHARS);
+}
+
 /**
  * Fetches metadata and classifies the link. If classification fails the page metadata is still
  * saved and the link is marked failed, so the user can file it by hand.
  */
-export async function enrichLink(deps: EnrichDeps, id: string): Promise<EnrichOutcome> {
+export async function enrichLink(deps: EnrichDeps, id: string): Promise<EnrichResult> {
   const link = await deps.store.load(id);
-  if (!link) return "not-found";
+  if (!link) return { outcome: "not-found" };
   const metadata = await deps.fetchMetadata(link.url);
   try {
     const classification = await deps.classify({ url: link.url, metadata, sharedText: link.sharedText, note: link.note });
     await deps.store.saveEnrichment(id, toEnrichment(metadata, classification));
-    return "enriched";
+    return { outcome: "enriched" };
   } catch (error) {
-    console.error("classification failed", { id, error: String(error) });
+    const reason = failureReason(error);
+    console.error("classification failed", { id, reason });
     await deps.store.saveMetadataOnly(id, metadata);
-    return "metadata-only";
+    return { outcome: "metadata-only", reason };
   }
 }
 

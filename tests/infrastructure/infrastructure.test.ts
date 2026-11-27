@@ -135,6 +135,10 @@ describe("assertEnriched", () => {
   it.each(["metadata-only", "not-found", undefined] as const)("rejects %s", (outcome) => {
     expect(() => assertEnriched(outcome)).toThrow(BackendError);
   });
+
+  it("includes the server's reason so the user can see why tagging failed", () => {
+    expect(() => assertEnriched("metadata-only", "LLM request failed: HTTP 429 rate limited")).toThrow(/HTTP 429 rate limited/);
+  });
 });
 
 describe("toAuthError", () => {

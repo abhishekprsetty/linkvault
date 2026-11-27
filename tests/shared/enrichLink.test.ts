@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Classification } from "../../supabase/functions/_shared/classification.ts";
 import {
+  failureReason,
   type EnrichDeps,
   type Enrichment,
   type EnrichmentStore,
@@ -41,7 +42,7 @@ describe("enrichLink", () => {
   it("saves metadata plus classification, preferring the page's own title", async () => {
     const d = deps();
 
-    expect(await enrichLink(d, "1")).toBe("enriched");
+    expect(await enrichLink(d, "1")).toEqual({ outcome: "enriched" });
     expect(d.store.saved).toEqual({ ...METADATA, category: "Tech", tags: ["kafka"], summary: "Explains Kafka." });
   });
 
@@ -77,12 +78,22 @@ describe("enrichLink", () => {
   it("keeps the metadata when classification fails", async () => {
     const d = deps({ classify: async () => Promise.reject(new Error("refused")) });
 
-    expect(await enrichLink(d, "1")).toBe("metadata-only");
+    expect(await enrichLink(d, "1")).toEqual({ outcome: "metadata-only", reason: "refused" });
     expect(d.store.metadataOnly).toEqual(METADATA);
     expect(d.store.saved).toBeNull();
   });
 
   it("reports a link it cannot see (missing, or another user's)", async () => {
-    expect(await enrichLink(deps({ store: new FakeStore(null) }), "1")).toBe("not-found");
+    expect(await enrichLink(deps({ store: new FakeStore(null) }), "1")).toEqual({ outcome: "not-found" });
+  });
+});
+
+describe("failureReason", () => {
+  it.each([
+    ["a timeout", Object.assign(new Error("signal timed out"), { name: "TimeoutError" }), "the AI service took too long to answer"],
+    ["an HTTP error", new Error("LLM request failed: HTTP 429 rate limited"), "LLM request failed: HTTP 429 rate limited"],
+    ["a very long message", new Error("x".repeat(500)), "x".repeat(200)],
+  ])("explains %s", (_name, error, expected) => {
+    expect(failureReason(error)).toBe(expected);
   });
 });

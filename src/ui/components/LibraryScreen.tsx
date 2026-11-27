@@ -7,6 +7,7 @@ import { FALLBACK_CATEGORY } from "../../domain/taxonomy";
 import { useDeps } from "../deps";
 import { saveMessage } from "../format";
 import { useLibrary } from "../hooks/useLibrary";
+import { useCatchUpTagging } from "../hooks/useCatchUpTagging";
 import { usePendingSync } from "../hooks/usePendingSync";
 import { useToast } from "../hooks/useToast";
 import { AccountSheet } from "./AccountSheet";
@@ -32,6 +33,7 @@ interface LibraryScreenProps {
 export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenProps) {
   const deps = useDeps();
   const library = useLibrary();
+  useCatchUpTagging(library.links, library.loading, library.reload);
   const toast = useToast();
   const sync = usePendingSync(userId, { onSynced: (message) => (toast.show(message), library.reload()), onEnriched: library.reload });
   const [sheet, setSheet] = useState<Sheet>(incomingShare ? { kind: "save", initial: incomingShare } : { kind: "none" });

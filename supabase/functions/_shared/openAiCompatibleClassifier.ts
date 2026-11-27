@@ -4,6 +4,7 @@ import {
   type Classification,
   ClassificationError,
   type ClassificationInput,
+  isTransientStatus,
   JSON_ANSWER_INSTRUCTIONS,
   buildClassificationPrompt,
   parseClassificationJson,
@@ -29,10 +30,29 @@ interface ChatCompletion {
   choices?: { message?: { content?: string | null }; finish_reason?: string }[];
 }
 
+// Groq rejects an answer that does not fit the strict schema with this code. It depends on how the
+// model happened to phrase that answer, so asking again in plain JSON mode usually succeeds.
+const SCHEMA_REJECTED = "json_validate_failed";
+
 export async function classifyWithOpenAiCompatible(
   config: OpenAiCompatibleConfig,
   input: ClassificationInput,
   fetcher: HttpFetcher = fetch,
+): Promise<Classification> {
+  try {
+    return await requestClassification(config, input, fetcher);
+  } catch (error) {
+    const schemaRejected = error instanceof ClassificationError && error.message.includes(SCHEMA_REJECTED);
+    if (!schemaRejected || config.jsonMode !== "json_schema") throw error;
+    console.warn("strict JSON rejected by the provider; retrying in json_object mode");
+    return requestClassification({ ...config, jsonMode: "json_object" }, input, fetcher);
+  }
+}
+
+async function requestClassification(
+  config: OpenAiCompatibleConfig,
+  input: ClassificationInput,
+  fetcher: HttpFetcher,
 ): Promise<Classification> {
   const response = await fetcher(`${config.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
     method: "POST",
@@ -40,7 +60,10 @@ export async function classifyWithOpenAiCompatible(
     body: JSON.stringify(buildRequestBody(config, input)),
     signal: AbortSignal.timeout(ENRICH_LIMITS.llmTimeoutMs),
   });
-  if (!response.ok) throw new ClassificationError(`LLM request failed: HTTP ${response.status} ${await errorText(response)}`);
+  if (!response.ok) {
+    const message = `LLM request failed: HTTP ${response.status} ${await errorText(response)}`;
+    throw new ClassificationError(message, { transient: isTransientStatus(response.status) });
+  }
   const content = ((await response.json()) as ChatCompletion).choices?.[0]?.message?.content;
   if (!content) throw new ClassificationError("The model returned an empty answer");
   return parseClassificationJson(content);
@@ -63,7 +86,14 @@ export function buildRequestBody(config: OpenAiCompatibleConfig, input: Classifi
   };
 }
 
+/** The provider's error code and message, which say why; the raw body is long JSON. */
 async function errorText(response: Response): Promise<string> {
   const text = await response.text().catch(() => "");
+  try {
+    const { error } = JSON.parse(text) as { error?: { code?: string; message?: string } };
+    if (error) return [error.code, error.message].filter(Boolean).join(": ").slice(0, 300);
+  } catch {
+    // Not JSON: fall through to the raw text.
+  }
   return text.slice(0, 300);
 }
