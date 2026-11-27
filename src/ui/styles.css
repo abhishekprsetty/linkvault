@@ -134,3 +134,9 @@ button:disabled { opacity: 0.55; cursor: default; }
 .thumb-wrap { align-self: flex-start; width: 76px; height: 76px; }
 .thumb-embed { position: relative; overflow: hidden; flex: none; align-self: flex-start; padding: 0; }
 .thumb-embed iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.describe { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--warn-soft); }
+.describe label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.describe textarea { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-weight: 400; }
+/* iOS zooms the page into any text field under 16px; keep every field at 16px or more. */
+input, textarea, select { font-size: max(16px, 1rem); }
+.describe textarea { font-size: max(16px, 1rem); }

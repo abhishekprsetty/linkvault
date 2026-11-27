@@ -3,6 +3,7 @@ import { deleteLink, editLink, retagLink } from "../../application/manageLinks";
 import { saveLink } from "../../application/saveLink";
 import type { Link, LinkEdit, NewLink } from "../../domain/link";
 import type { SharedContent } from "../../domain/sharedContent";
+import { FALLBACK_CATEGORY } from "../../domain/taxonomy";
 import { useDeps } from "../deps";
 import { saveMessage } from "../format";
 import { useLibrary } from "../hooks/useLibrary";
@@ -52,6 +53,14 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
   async function handleEdit(id: string, edit: LinkEdit) {
     await editLink(deps.repository, id, edit);
     close();
+    library.reload();
+  }
+
+  async function handleDescribe(link: Link, note: string) {
+    await editLink(deps.repository, link.id, { note, category: link.category ?? FALLBACK_CATEGORY, tags: link.tags });
+    await retagLink(deps.enricher, link.id);
+    close();
+    toast.show("Described and tagged");
     library.reload();
   }
 
@@ -105,6 +114,7 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
         <LinkPreviewSheet
           link={sheet.link}
           onEdit={() => setSheet({ kind: "edit", link: sheet.link })}
+          onDescribe={(note) => reportErrors("tag this link", () => handleDescribe(sheet.link, note))()}
           onTagClick={(tag) => (close(), library.setText(tag))}
           onClose={close}
         />
