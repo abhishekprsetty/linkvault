@@ -15,7 +15,7 @@ export interface Enrichment {
   readonly siteName: string | null;
   readonly category: string;
   readonly tags: string[];
-  readonly summary: string;
+  readonly summary: string | null;
 }
 
 /** Row access, scoped to the calling user by row-level security. */

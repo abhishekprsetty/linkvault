@@ -15,7 +15,8 @@ export interface Classification {
   readonly title: string | null;
   readonly category: Category;
   readonly tags: string[];
-  readonly summary: string;
+  /** Null when the model could only describe the format ("An Instagram reel by an unknown user"). */
+  readonly summary: string | null;
 }
 
 export const ClassificationSchema = z.object({
@@ -57,6 +58,25 @@ export const JSON_ANSWER_INSTRUCTIONS = [
   `"tags" (array of 3 to 6 lowercase strings), "summary" (one sentence, at most ${ENRICH_LIMITS.summaryMaxChars} characters).`,
 ].join(" ");
 
+// When a site hides its content, models fall back to naming the site or format. That is not a
+// title and those are not topics: they would make every Instagram reel match every other one.
+const FILLER_TAGS = new Set([
+  "instagram", "reel", "reels", "post", "video", "videos", "socialmedia", "social-media", "youtube", "linkedin",
+  "tiktok", "twitter", "x", "link", "content", "short", "shorts", "clip", "web", "website", "article",
+]);
+const FILLER_TITLE = /^(?:an?\s+)?(?:instagram|linkedin|youtube|tiktok|twitter|x|facebook)?\s*(?:post|reel|video|short|clip|link|page)?$/i;
+
+const FILLER_SUMMARY = /^(?:an?|this)\s+(?:instagram|linkedin|tiktok|youtube|facebook)?\s*(?:post|reel|video|short|clip)\b.*\b(?:unknown|unspecified|not (?:specified|available|known)|no (?:further )?(?:details|information|context))/i;
+
+export function isFillerSummary(summary: string): boolean {
+  const text = summary.trim().replace(/[.!]+$/, "");
+  return text.length === 0 || FILLER_SUMMARY.test(text) || isFillerTitle(text);
+}
+
+export function isFillerTitle(title: string): boolean {
+  return FILLER_TITLE.test(title.trim());
+}
+
 /** Validates a model's JSON answer; tolerates a ```json fence around it. */
 export function parseClassificationJson(text: string): Classification {
   const json = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -78,6 +98,8 @@ export const CLASSIFIER_SYSTEM_PROMPT = [
   "When the details are thin (Instagram and LinkedIn often hide their content), rely on the URL, the shared text",
   "and the user's note, and keep the summary honest about what is known rather than inventing specifics.",
   "Tags are search keywords: concrete topics, tools, people or places, not generic words like 'video' or 'post'.",
+  "Never use the site's or the format's name as the title or a tag (no 'Instagram Reel', no #instagram, #reel);",
+  "if nothing says what the content is about, return an empty title and fewer tags rather than guessing.",
 ].join(" ");
 
 export function buildClassificationPrompt(input: ClassificationInput): string {
@@ -99,10 +121,10 @@ export function buildClassificationPrompt(input: ClassificationInput): string {
 export function toClassification(raw: RawClassification): Classification {
   const title = raw.title.trim();
   return {
-    title: title.length > 0 ? title : null,
+    title: title.length > 0 && !isFillerTitle(title) ? title : null,
     category: normalizeCategory(raw.category),
-    tags: normalizeTags(raw.tags),
-    summary: truncate(raw.summary.trim(), ENRICH_LIMITS.summaryMaxChars),
+    tags: normalizeTags(raw.tags).filter((tag) => !FILLER_TAGS.has(tag)),
+    summary: isFillerSummary(raw.summary) ? null : truncate(raw.summary.trim(), ENRICH_LIMITS.summaryMaxChars),
   };
 }
 

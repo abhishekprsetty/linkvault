@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildClassificationPrompt, toClassification } from "../../supabase/functions/_shared/classification.ts";
+import { buildClassificationPrompt, isFillerSummary, isFillerTitle, toClassification } from "../../supabase/functions/_shared/classification.ts";
 import { ENRICH_LIMITS } from "../../supabase/functions/_shared/limits.ts";
 import { EMPTY_METADATA } from "../../supabase/functions/_shared/metadata.ts";
 
@@ -34,6 +34,37 @@ describe("buildClassificationPrompt", () => {
 });
 
 describe("toClassification", () => {
+  it("drops filler titles and site/format tags a model uses when content is hidden", () => {
+    const result = toClassification({
+      title: "Instagram Reel",
+      category: "Entertainment",
+      tags: ["instagram", "reel", "socialmedia", "marketing"],
+      summary: "An Instagram reel.",
+    });
+
+    expect(result.title).toBeNull();
+    expect(result.tags).toEqual(["marketing"]);
+    expect(result.summary).toBeNull();
+  });
+
+  it.each([
+    ["the summary from your saved reel", "An Instagram Reel posted by an unknown user.", true],
+    ["a format-only summary", "This Instagram post has no further details.", true],
+    ["just the format", "An Instagram reel.", true],
+    ["a real summary", "A list of ten documentaries recommended for marketers.", false],
+    ["a real summary that mentions Instagram", "An Instagram reel showing three Claude Code prompting habits.", false],
+  ])("summary filler check: %s", (_name, summary, filler) => {
+    expect(isFillerSummary(summary)).toBe(filler);
+  });
+
+  it.each(["Instagram Reel", "instagram post", "A video", "LinkedIn Post", "Reel"])("treats %j as a filler title", (title) => {
+    expect(isFillerTitle(title)).toBe(true);
+  });
+
+  it.each(["10 documentaries every marketer must watch", "Instagram growth tips"])("keeps %j", (title) => {
+    expect(isFillerTitle(title)).toBe(false);
+  });
+
   it("normalizes tags, trims, and caps the summary", () => {
     const result = toClassification({
       title: "  ",
