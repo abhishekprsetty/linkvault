@@ -56,6 +56,14 @@ describe("enrichLink", () => {
     expect(d.store.saved).toEqual({ ...METADATA, category: "Tech", tags: ["kafka"], summary: "Explains Kafka." });
   });
 
+  it("records that the site restricts the post, so the app can ask the user instead", async () => {
+    const d = deps({ fetchMetadata: async () => ({ ...EMPTY_METADATA, siteName: "Instagram", restricted: true }) });
+
+    await enrichLink(d, "1");
+
+    expect(d.store.saved?.restricted).toBe(true);
+  });
+
   it("uses the AI title when the page has none", async () => {
     const d = deps({ fetchMetadata: async () => EMPTY_METADATA });
 

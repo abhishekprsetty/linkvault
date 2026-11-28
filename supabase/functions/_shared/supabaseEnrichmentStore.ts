@@ -44,6 +44,6 @@ export class SupabaseEnrichmentStore implements EnrichmentStore {
   }
 }
 
-function metadataColumns(m: PageMetadata): Record<string, string | null> {
-  return { title: m.title, description: m.description, image_url: m.imageUrl, site_name: m.siteName };
+function metadataColumns(m: PageMetadata): Record<string, string | boolean | null> {
+  return { title: m.title, description: m.description, image_url: m.imageUrl, site_name: m.siteName, restricted: m.restricted ?? false };
 }

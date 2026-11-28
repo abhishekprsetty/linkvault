@@ -12,3 +12,7 @@ export const ENRICH_LIMITS = {
 // Browsers' UA gets richer Open Graph data from most sites than a bot UA does.
 export const FETCH_USER_AGENT =
   "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 LinkVault/0.1";
+
+// Instagram's embed page includes the caption as plain HTML for a plain client, but renders it with
+// JavaScript for a browser. Identify honestly as LinkVault so the caption arrives in the HTML.
+export const EMBED_USER_AGENT = "LinkVault/0.1 (+https://linkvault-five-ashy.vercel.app)";

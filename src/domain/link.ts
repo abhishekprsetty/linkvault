@@ -11,6 +11,8 @@ export interface Link {
   readonly description: string | null;
   readonly imageUrl: string | null;
   readonly siteName: string | null;
+  /** The site refuses to show this post to apps, so only the user can say what it is about. */
+  readonly restricted: boolean;
   readonly category: Category | null;
   readonly tags: readonly string[];
   readonly summary: string | null;

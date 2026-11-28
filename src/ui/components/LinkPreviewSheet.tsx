@@ -20,8 +20,8 @@ export function LinkPreviewSheet({ link, onEdit, onDescribe, onTagClick, onClose
   return (
     <Sheet title={siteName} onClose={onClose}>
       <div className="preview">
-        {source?.embed ? <EmbedFrame embed={source.embed} title={displayTitle(link)} /> : <PreviewImage src={link.imageUrl} />}
-        {source?.hidesContent && !link.note && <DescribeBox siteName={siteName} onDescribe={onDescribe} />}
+        {source?.embed && !link.restricted ? <EmbedFrame embed={source.embed} title={displayTitle(link)} /> : <PreviewImage src={link.imageUrl} />}
+        {source?.hidesContent && !link.note && <DescribeBox siteName={siteName} restricted={link.restricted} onDescribe={onDescribe} />}
         <h3>{displayTitle(link)}</h3>
         <p className="meta">
           {link.category && <span className="chip category">{link.category}</span>} {siteName} · saved {timeAgo(link.createdAt)}
@@ -75,7 +75,13 @@ function PreviewImage({ src }: { src: string | null }) {
  * Instagram and LinkedIn give apps no text, so a link saved without a note has nothing to search
  * by. The post is visible just above, so ask what it is about and re-tag from the answer.
  */
-function DescribeBox({ siteName, onDescribe }: { siteName: string; onDescribe(note: string): Promise<void> }) {
+interface DescribeBoxProps {
+  siteName: string;
+  restricted: boolean;
+  onDescribe(note: string): Promise<void>;
+}
+
+function DescribeBox({ siteName, restricted, onDescribe }: DescribeBoxProps) {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -90,7 +96,11 @@ function DescribeBox({ siteName, onDescribe }: { siteName: string; onDescribe(no
     <form className="describe" onSubmit={submit}>
       <label>
         What is this about?
-        <span className="hint">{siteName} hides post text from apps. A few words from the post above make it searchable.</span>
+        <span className="hint">
+          {restricted
+            ? `${siteName} limits who can see this post (for example by age), so it can't be shown or read here. Open it on ${siteName} and add a few words about it.`
+            : `${siteName} hides post text from apps. A few words from the post above make it searchable.`}
+        </span>
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. the caption or the main idea" />
       </label>
       <button type="submit" className="primary" disabled={saving || !note.trim()}>

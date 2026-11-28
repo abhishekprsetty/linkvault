@@ -17,6 +17,7 @@ export function aLink(overrides: Partial<Link> = {}): Link {
     tags: [],
     summary: null,
     status: "pending",
+    restricted: false,
     createdAt: "2026-11-25T10:00:00Z",
     ...overrides,
   };

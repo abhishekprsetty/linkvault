@@ -10,6 +10,7 @@ export interface LinkRow {
   description: string | null;
   image_url: string | null;
   site_name: string | null;
+  restricted: boolean | null;
   category: string | null;
   tags: string[] | null;
   summary: string | null;
@@ -18,7 +19,7 @@ export interface LinkRow {
 }
 
 export const LINK_COLUMNS =
-  "id, url, shared_text, note, title, description, image_url, site_name, category, tags, summary, status, created_at";
+  "id, url, shared_text, note, title, description, image_url, site_name, restricted, category, tags, summary, status, created_at";
 
 export function toLink(row: LinkRow): Link {
   return {
@@ -30,6 +31,7 @@ export function toLink(row: LinkRow): Link {
     description: row.description,
     imageUrl: row.image_url,
     siteName: row.site_name,
+    restricted: row.restricted ?? false,
     category: row.category?.trim() || null,
     tags: row.tags ?? [],
     summary: row.summary,

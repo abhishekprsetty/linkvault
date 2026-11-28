@@ -15,12 +15,16 @@ export function LinkCard({ link, onOpen, onEdit, onTagClick }: LinkCardProps) {
   return (
     <article className="card">
       <button type="button" className="card-main" onClick={onOpen}>
-        <Thumbnail src={link.imageUrl} source={source} />
+        <Thumbnail src={link.imageUrl} source={source} restricted={link.restricted} />
         <div className="card-body">
           <h3>{displayTitle(link)}</h3>
           {link.summary && <p className="summary">{link.summary}</p>}
           {needsDescription(link, source) && (
-            <p className="needs-description">Not described yet. Tap to add a few words, so you can find it later.</p>
+            <p className="needs-description">
+              {link.restricted
+                ? `${source?.name ?? "This site"} limits who can see this post, so LinkVault can't read it. Tap to add a few words.`
+                : "Not described yet. Tap to add a few words, so you can find it later."}
+            </p>
           )}
           {link.note && <p className="note">📝 {link.note}</p>}
           <p className="meta">
@@ -58,10 +62,11 @@ const KIND_LABEL: Record<LinkSource["kind"], string> = { video: "Video", post: "
 
 const THUMB_SIZE = 76;
 
-function Thumbnail({ src, source }: { src: string | null; source: LinkSource | null }) {
+function Thumbnail({ src, source, restricted }: { src: string | null; source: LinkSource | null; restricted: boolean }) {
   const [failed, setFailed] = useState(false);
   const isVideo = source?.kind === "video";
-  if ((!src || failed) && source?.embed?.thumbnail) return <EmbedThumbnail source={source} />;
+  // A restricted post's embed only shows the site's "broken link" card, so show the plain placeholder.
+  if ((!src || failed) && source?.embed?.thumbnail && !restricted) return <EmbedThumbnail source={source} />;
   if (!src || failed) {
     return (
       <div className="thumb placeholder" aria-hidden="true">

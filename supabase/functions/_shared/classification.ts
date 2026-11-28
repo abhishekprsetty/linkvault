@@ -76,18 +76,22 @@ const FILLER_TAGS = new Set([
   "instagram", "reel", "reels", "post", "video", "videos", "socialmedia", "social-media", "youtube", "linkedin",
   "tiktok", "twitter", "x", "link", "content", "short", "shorts", "clip", "web", "website", "article",
 ]);
-const FILLER_TITLE = /^(?:an?\s+)?(?:instagram|linkedin|youtube|tiktok|twitter|x|facebook)?\s*(?:post|reel|video|short|clip|link|page)?$/i;
+const FILLER_TITLE = /^(?:an?\s+)?(?:instagram|linkedin|youtube|tiktok|twitter|x|facebook)?(?:\s*(?:post|reel|video|short|clip|link|page|url))*$/i;
 
 // A summary that only says what kind of link it is, or that its content is unknown. Models write
 // these in many wordings when a site hides its content ("Unknown Instagram Reel content.",
 // "Link to an Instagram Reel; content unknown."), so match the two ingredients, not exact phrases.
 const NAMES_SITE_OR_FORMAT = /\b(?:instagram|linkedin|tiktok|youtube|facebook|post|reel|video|short|clip|link|url)\b/i;
 const SAYS_NOTHING_KNOWN =
-  /\b(?:unknown|unspecified|unclear|not (?:specified|available|known|provided)|no (?:further )?(?:details|information|context|description|caption))\b|^(?:an?\s+)?link to\b/i;
+  /\b(?:unknown|unspecified|unclear|not (?:specified|available|known|provided)|no (?:further |additional |other |more )?(?:details|information|context|description|caption))\b|^(?:an?\s+)?link to\b/i;
+
+// "No details available." says nothing even without naming the site.
+const ONLY_NOTHING_KNOWN =
+  /^(?:no|without) (?:further |additional |other |more )?(?:details|information|context|description|caption)s?(?: (?:is |are )?(?:available|provided|given|found))?$/i;
 
 export function isFillerSummary(summary: string): boolean {
   const text = summary.trim().replace(/[.!]+$/, "");
-  if (text.length === 0 || isFillerTitle(text)) return true;
+  if (text.length === 0 || isFillerTitle(text) || ONLY_NOTHING_KNOWN.test(text)) return true;
   return NAMES_SITE_OR_FORMAT.test(text) && SAYS_NOTHING_KNOWN.test(text);
 }
 

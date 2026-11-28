@@ -58,6 +58,9 @@ describe("toClassification", () => {
     ["from your library: unknown reel content", "Unknown Instagram Reel content.", true],
     ["from your library: link to a reel", "Link to an Instagram Reel.", true],
     ["from your library: content unknown", "Link to an Instagram Reel; content unknown.", true],
+    ["from the library screenshot: just site, format and 'link'", "Instagram Reel link.", true],
+    ["from the library screenshot: no additional information", "Instagram Reel link with no additional information available.", true],
+    ["said by the AI with nothing to go on", "No details available.", true],
     ["a real summary with 'link'", "How to link Supabase auth to a Next.js app.", false],
     ["a real summary", "A list of ten documentaries recommended for marketers.", false],
     ["a real summary that mentions Instagram", "An Instagram reel showing three Claude Code prompting habits.", false],
@@ -65,7 +68,7 @@ describe("toClassification", () => {
     expect(isFillerSummary(summary)).toBe(filler);
   });
 
-  it.each(["Instagram Reel", "instagram post", "A video", "LinkedIn Post", "Reel"])("treats %j as a filler title", (title) => {
+  it.each(["Instagram Reel", "instagram post", "A video", "LinkedIn Post", "Reel", "Instagram", "Instagram Reel link"])("treats %j as a filler title", (title) => {
     expect(isFillerTitle(title)).toBe(true);
   });
 

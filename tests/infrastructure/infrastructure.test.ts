@@ -41,6 +41,7 @@ const ROW: LinkRow = {
   description: null,
   image_url: null,
   site_name: "a.com",
+  restricted: null,
   category: "Tech",
   tags: null,
   summary: null,
@@ -51,6 +52,11 @@ const ROW: LinkRow = {
 describe("toLink", () => {
   it("maps snake_case columns and defaults missing tags", () => {
     expect(toLink(ROW)).toMatchObject({ id: "1", siteName: "a.com", category: "Tech", tags: [], status: "enriched" });
+  });
+
+  it("reads the restricted flag, treating a missing one as not restricted", () => {
+    expect(toLink(ROW).restricted).toBe(false);
+    expect(toLink({ ...ROW, restricted: true }).restricted).toBe(true);
   });
 
   it("keeps a person's own category and treats a blank one as none", () => {

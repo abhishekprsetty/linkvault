@@ -20,6 +20,15 @@ describe("linksToCatchUp", () => {
     expect(linksToCatchUp(links, new Set(), NOW).map((l) => l.id)).toEqual(["failed", "stuck"]);
   });
 
+  it("re-tags old Instagram posts too, since retries now pick up their captions", () => {
+    const links = [
+      aLink({ id: "old-reel", url: "https://www.instagram.com/reel/DgIKr7RNUek/", status: "failed", createdAt: daysAgo(20) }),
+      aLink({ id: "old-page", url: "https://blog.dev/post", status: "failed", createdAt: daysAgo(20) }),
+    ];
+
+    expect(linksToCatchUp(links, new Set(), NOW).map((l) => l.id)).toEqual(["old-reel"]);
+  });
+
   it("skips links already tried this visit", () => {
     const links = [aLink({ id: "a", status: "failed", createdAt: minutesAgo(30) })];
 

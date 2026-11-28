@@ -5,6 +5,8 @@ export interface PageMetadata {
   description: string | null;
   imageUrl: string | null;
   siteName: string | null;
+  /** The site refuses to show this post to apps (an age-limited account, or embedding turned off). */
+  restricted?: boolean;
 }
 
 export const EMPTY_METADATA: PageMetadata = {
@@ -26,6 +28,53 @@ export function isYouTubeUrl(url: string): boolean {
 
 export function youTubeOEmbedUrl(url: string): string {
   return `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`;
+}
+
+const INSTAGRAM_POST = /^\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/;
+
+/** The post's shortcode when this is an Instagram post, reel or video. */
+export function instagramShortcode(url: string): string | null {
+  try {
+    const { hostname, pathname } = new URL(url);
+    if (hostname !== "instagram.com" && !hostname.endsWith(".instagram.com")) return null;
+    return pathname.match(INSTAGRAM_POST)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Instagram's official embed page, the one websites show posts with. Unlike the post page, it
+ * carries the author and caption, which is what makes a saved reel findable.
+ */
+export function instagramEmbedUrl(shortcode: string): string {
+  return `https://www.instagram.com/p/${shortcode}/embed/captioned/`;
+}
+
+const TITLE_MAX_CHARS = 120;
+
+/**
+ * Author and caption from the embed page; empty when the post has no caption. Instagram shows its
+ * "broken link" card instead when the account limits who can see it or embedding is off.
+ */
+export function parseInstagramEmbed(html: string): PageMetadata {
+  if (/class="EmbedBrokenMedia"/.test(html)) return { ...EMPTY_METADATA, siteName: "Instagram", restricted: true };
+  const block = html.match(/<div class="Caption">([\s\S]*?)(?:<div class="CaptionComments"|<\/div>)/i)?.[1];
+  const author = block?.match(/class="CaptionUsername"[^>]*>([^<]+)</i)?.[1]?.trim() ?? null;
+  const caption = block ? captionText(block.replace(/<a class="CaptionUsername"[\s\S]*?<\/a>/i, "")) : null;
+  const firstLine = caption?.split("\n").map((l) => l.trim()).find(Boolean) ?? null;
+  return {
+    title: firstLine ? firstLine.slice(0, TITLE_MAX_CHARS) : null,
+    description: [author ? `By @${author}` : null, caption?.replace(/\s*\n\s*/g, " ")].filter(Boolean).join(" · ") || null,
+    imageUrl: null,
+    siteName: "Instagram",
+  };
+}
+
+function captionText(fragment: string): string | null {
+  const text = decodeEntities(fragment.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""));
+  const lines = text.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+  return lines.length > 0 ? lines.join("\n") : null;
 }
 
 interface OEmbedResponse {

@@ -1,11 +1,14 @@
-import { ENRICH_LIMITS, FETCH_USER_AGENT } from "./limits.ts";
+import { EMBED_USER_AGENT, ENRICH_LIMITS, FETCH_USER_AGENT } from "./limits.ts";
 import {
   EMPTY_METADATA,
   type PageMetadata,
   fromOEmbed,
   hostLabel,
+  instagramEmbedUrl,
+  instagramShortcode,
   isYouTubeUrl,
   parseHtmlMetadata,
+  parseInstagramEmbed,
   youTubeOEmbedUrl,
 } from "./metadata.ts";
 
@@ -17,7 +20,9 @@ export type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
  */
 export async function fetchMetadata(url: string, fetcher: Fetcher = fetch): Promise<PageMetadata> {
   try {
-    return isYouTubeUrl(url) ? await fetchYouTube(url, fetcher) : await fetchHtml(url, fetcher);
+    if (isYouTubeUrl(url)) return await fetchYouTube(url, fetcher);
+    const shortcode = instagramShortcode(url);
+    return shortcode ? await fetchInstagram(shortcode, fetcher) : await fetchHtml(url, fetcher);
   } catch {
     return { ...EMPTY_METADATA, siteName: hostLabel(url) };
   }
@@ -31,6 +36,13 @@ async function fetchYouTube(url: string, fetcher: Fetcher): Promise<PageMetadata
   const [oEmbed, page] = await Promise.all([fetchOEmbed(url, fetcher), fetchHtml(url, fetcher).catch(() => EMPTY_METADATA)]);
   if (!oEmbed) return page;
   return { ...oEmbed, description: joinDescriptions(oEmbed.description, page.description) };
+}
+
+/** Instagram's post page shows apps only a log-in wall; its official embed page has the caption. */
+async function fetchInstagram(shortcode: string, fetcher: Fetcher): Promise<PageMetadata> {
+  const response = await fetchWithTimeout(instagramEmbedUrl(shortcode), fetcher, EMBED_USER_AGENT);
+  if (!response.ok) return { ...EMPTY_METADATA, siteName: "Instagram" };
+  return parseInstagramEmbed(await readCapped(response, ENRICH_LIMITS.maxHtmlBytes));
 }
 
 async function fetchOEmbed(url: string, fetcher: Fetcher): Promise<PageMetadata | null> {
@@ -49,11 +61,11 @@ async function fetchHtml(url: string, fetcher: Fetcher): Promise<PageMetadata> {
   return parseHtmlMetadata(await readCapped(response, ENRICH_LIMITS.maxHtmlBytes), response.url || url);
 }
 
-function fetchWithTimeout(url: string, fetcher: Fetcher): Promise<Response> {
+function fetchWithTimeout(url: string, fetcher: Fetcher, userAgent = FETCH_USER_AGENT): Promise<Response> {
   return fetcher(url, {
     redirect: "follow",
     signal: AbortSignal.timeout(ENRICH_LIMITS.fetchTimeoutMs),
-    headers: { "user-agent": FETCH_USER_AGENT, accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
+    headers: { "user-agent": userAgent, accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
   });
 }
 

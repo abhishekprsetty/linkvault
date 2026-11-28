@@ -14,6 +14,7 @@ export interface Enrichment {
   readonly description: string | null;
   readonly imageUrl: string | null;
   readonly siteName: string | null;
+  readonly restricted?: boolean;
   readonly category: string;
   readonly tags: string[];
   readonly summary: string | null;
