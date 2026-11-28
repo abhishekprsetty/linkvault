@@ -17,7 +17,11 @@ const CLASSIFICATION: Classification = { title: "AI title", category: "Tech", ta
 class FakeStore implements EnrichmentStore {
   saved: Enrichment | null = null;
   metadataOnly: PageMetadata | null = null;
-  constructor(private readonly link: StoredLink | null = LINK) {}
+  readonly added: string[] = [];
+  constructor(
+    private readonly link: StoredLink | null = LINK,
+    private readonly categories: string[] = ["Tech", "My Business", "Other"],
+  ) {}
   async load() {
     return this.link;
   }
@@ -26,6 +30,12 @@ class FakeStore implements EnrichmentStore {
   }
   async saveMetadataOnly(_id: string, m: PageMetadata) {
     this.metadataOnly = m;
+  }
+  async loadCategories() {
+    return [...this.categories];
+  }
+  async addCategory(name: string) {
+    this.added.push(name);
   }
 }
 
@@ -72,7 +82,13 @@ describe("enrichLink", () => {
 
     await enrichLink(d, "1");
 
-    expect(seen).toEqual({ url: LINK.url, metadata: METADATA, sharedText: LINK.sharedText, note: LINK.note });
+    expect(seen).toEqual({
+      url: LINK.url,
+      metadata: METADATA,
+      sharedText: LINK.sharedText,
+      note: LINK.note,
+      categories: ["Tech", "My Business", "Other"],
+    });
   });
 
   it("keeps the metadata when classification fails", async () => {
@@ -85,6 +101,39 @@ describe("enrichLink", () => {
 
   it("reports a link it cannot see (missing, or another user's)", async () => {
     expect(await enrichLink(deps({ store: new FakeStore(null) }), "1")).toEqual({ outcome: "not-found" });
+  });
+});
+
+describe("enrichLink categories", () => {
+  it("files the link under the person's existing category, matching case", async () => {
+    const d = deps({ classify: async () => ({ ...CLASSIFICATION, category: "my business" }) });
+
+    await enrichLink(d, "1");
+
+    expect(d.store.saved?.category).toBe("My Business");
+    expect(d.store.added).toEqual([]);
+  });
+
+  it("creates the category the AI proposes when none of theirs fits", async () => {
+    const d = deps({ classify: async () => ({ ...CLASSIFICATION, category: "street food" }) });
+
+    await enrichLink(d, "1");
+
+    expect(d.store.added).toEqual(["Street Food"]);
+    expect(d.store.saved?.category).toBe("Street Food");
+  });
+
+  it("uses the default list for an account that has no categories yet", async () => {
+    let offered: readonly string[] = [];
+    const d = deps({
+      store: new FakeStore(LINK, []),
+      classify: async (input) => ((offered = input.categories), CLASSIFICATION),
+    });
+
+    await enrichLink(d, "1");
+
+    expect(offered).toContain("Health & Fitness");
+    expect(d.store.saved?.category).toBe("Tech");
   });
 });
 

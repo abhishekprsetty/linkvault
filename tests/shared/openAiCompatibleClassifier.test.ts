@@ -14,7 +14,7 @@ const CONFIG: OpenAiCompatibleConfig = {
   model: "openai/gpt-oss-20b",
   jsonMode: "json_schema",
 };
-const INPUT = { url: "https://youtu.be/x", metadata: EMPTY_METADATA, sharedText: null, note: "kafka talk" };
+const INPUT = { url: "https://youtu.be/x", metadata: EMPTY_METADATA, sharedText: null, note: "kafka talk", categories: ["Tech", "Other"] };
 const ANSWER = { title: "Kafka Talk", category: "tech", tags: ["Kafka", "#streaming"], summary: "A talk about Kafka." };
 
 function completion(content: string | null, status = 200): Response {
@@ -120,7 +120,7 @@ describe("parseClassificationJson", () => {
     expect(parseClassificationJson("```json\n" + JSON.stringify(ANSWER) + "\n```").category).toBe("Tech");
   });
 
-  it("files an unknown category under Other", () => {
-    expect(parseClassificationJson(JSON.stringify({ ...ANSWER, category: "Gardening" })).category).toBe("Other");
+  it("keeps a proposed new category, cleaned, for matching against the person's list later", () => {
+    expect(parseClassificationJson(JSON.stringify({ ...ANSWER, category: "  street   food " })).category).toBe("Street Food");
   });
 });

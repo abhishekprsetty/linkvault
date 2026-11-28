@@ -10,6 +10,7 @@ describe("buildClassificationPrompt", () => {
       metadata: { ...EMPTY_METADATA, siteName: "instagram.com" },
       sharedText: null,
       note: "  great kafka explainer ",
+      categories: ["Tech", "My Business", "Other"],
     });
 
     expect(prompt).toContain("<url>https://www.instagram.com/reel/x/</url>");
@@ -17,6 +18,7 @@ describe("buildClassificationPrompt", () => {
     expect(prompt).toContain("<user_s_note>  great kafka explainer </user_s_note>");
     expect(prompt).not.toContain("page_title");
     expect(prompt).not.toContain("text_shared_with_the_link");
+    expect(prompt).toContain("<your_categories>Tech | My Business | Other</your_categories>");
   });
 
   it("truncates very long fields", () => {
@@ -25,6 +27,7 @@ describe("buildClassificationPrompt", () => {
       metadata: { ...EMPTY_METADATA, description: "x".repeat(ENRICH_LIMITS.maxFieldChars + 500) },
       sharedText: null,
       note: null,
+      categories: ["Other"],
     });
 
     const description = prompt.match(/<page_description>(.*)<\/page_description>/)?.[1] ?? "";
@@ -51,6 +54,11 @@ describe("toClassification", () => {
     ["the summary from your saved reel", "An Instagram Reel posted by an unknown user.", true],
     ["a format-only summary", "This Instagram post has no further details.", true],
     ["just the format", "An Instagram reel.", true],
+    ["from your library: unknown content", "Unknown content from Instagram Reel.", true],
+    ["from your library: unknown reel content", "Unknown Instagram Reel content.", true],
+    ["from your library: link to a reel", "Link to an Instagram Reel.", true],
+    ["from your library: content unknown", "Link to an Instagram Reel; content unknown.", true],
+    ["a real summary with 'link'", "How to link Supabase auth to a Next.js app.", false],
     ["a real summary", "A list of ten documentaries recommended for marketers.", false],
     ["a real summary that mentions Instagram", "An Instagram reel showing three Claude Code prompting habits.", false],
   ])("summary filler check: %s", (_name, summary, filler) => {

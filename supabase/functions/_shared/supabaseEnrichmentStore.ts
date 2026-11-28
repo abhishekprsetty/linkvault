@@ -26,6 +26,18 @@ export class SupabaseEnrichmentStore implements EnrichmentStore {
     await this.write(id, { ...metadataColumns(metadata), status: "failed" });
   }
 
+  async loadCategories(): Promise<string[]> {
+    const { data, error } = await this.db.from("categories").select("name").order("created_at");
+    if (error) throw new Error(`categories load failed: ${error.message}`);
+    return (data ?? []).map((row) => row.name as string);
+  }
+
+  async addCategory(name: string): Promise<void> {
+    // A unique index on (user, lower(name)) makes a concurrent duplicate a no-op rather than a second row.
+    const { error } = await this.db.from("categories").insert({ name });
+    if (error && error.code !== "23505") throw new Error(`category add failed: ${error.message}`);
+  }
+
   private async write(id: string, columns: Record<string, unknown>): Promise<void> {
     const { error } = await this.db.from("links").update(columns).eq("id", id);
     if (error) throw new Error(`update failed: ${error.message}`);

@@ -1,6 +1,7 @@
 import type { Link, LinkEdit, NewLink } from "../domain/link";
 import type { PendingLink } from "../domain/pendingLink";
 import type { SearchCriteria } from "../domain/searchQuery";
+import type { Category } from "../domain/taxonomy";
 
 export type InsertResult =
   | { readonly kind: "inserted"; readonly link: Link }
@@ -12,6 +13,15 @@ export interface LinkRepository {
   search(criteria: SearchCriteria): Promise<Link[]>;
   update(id: string, edit: LinkEdit): Promise<Link>;
   remove(id: string): Promise<void>;
+}
+
+/** The signed-in person's own category list. */
+export interface CategoryRepository {
+  list(): Promise<Category[]>;
+  /** Adds a category; returns the stored name (an existing one when only the case differs). */
+  add(name: Category): Promise<Category>;
+  /** Removes a category and moves its links to the fallback category. */
+  remove(name: Category, fallback: Category): Promise<void>;
 }
 
 /** Fills in title, summary, category and tags for a saved link. */

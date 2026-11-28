@@ -1,3 +1,4 @@
+import { type Category, DEFAULT_CATEGORIES, chooseCategory } from "./taxonomy.ts";
 import type { Classification, ClassificationInput } from "./classification.ts";
 import type { PageMetadata } from "./metadata.ts";
 
@@ -23,6 +24,10 @@ export interface EnrichmentStore {
   load(id: string): Promise<StoredLink | null>;
   saveEnrichment(id: string, enrichment: Enrichment): Promise<void>;
   saveMetadataOnly(id: string, metadata: PageMetadata): Promise<void>;
+  /** The person's category names. */
+  loadCategories(): Promise<Category[]>;
+  /** Adds a category to the person's list; a name that already exists is left as it is. */
+  addCategory(name: Category): Promise<void>;
 }
 
 export interface EnrichDeps {
@@ -56,10 +61,13 @@ export function failureReason(error: unknown): string {
 export async function enrichLink(deps: EnrichDeps, id: string): Promise<EnrichResult> {
   const link = await deps.store.load(id);
   if (!link) return { outcome: "not-found" };
-  const metadata = await deps.fetchMetadata(link.url);
+  const [metadata, categories] = await Promise.all([deps.fetchMetadata(link.url), loadCategoriesOrDefaults(deps.store)]);
   try {
-    const classification = await deps.classify({ url: link.url, metadata, sharedText: link.sharedText, note: link.note });
-    await deps.store.saveEnrichment(id, toEnrichment(metadata, classification));
+    const input = { url: link.url, metadata, sharedText: link.sharedText, note: link.note, categories };
+    const classification = await deps.classify(input);
+    const category = chooseCategory(classification.category, categories);
+    if (category.kind === "new") await deps.store.addCategory(category.name);
+    await deps.store.saveEnrichment(id, toEnrichment(metadata, classification, category.name));
     return { outcome: "enriched" };
   } catch (error) {
     const reason = failureReason(error);
@@ -69,11 +77,17 @@ export async function enrichLink(deps: EnrichDeps, id: string): Promise<EnrichRe
   }
 }
 
-function toEnrichment(metadata: PageMetadata, classification: Classification): Enrichment {
+// Accounts created before personal categories existed may have none yet.
+async function loadCategoriesOrDefaults(store: EnrichmentStore): Promise<Category[]> {
+  const mine = await store.loadCategories();
+  return mine.length > 0 ? mine : [...DEFAULT_CATEGORIES];
+}
+
+function toEnrichment(metadata: PageMetadata, classification: Classification, category: Category): Enrichment {
   return {
     ...metadata,
     title: isUsefulTitle(metadata) ? metadata.title : (classification.title ?? metadata.title),
-    category: classification.category,
+    category,
     tags: classification.tags,
     summary: classification.summary,
   };

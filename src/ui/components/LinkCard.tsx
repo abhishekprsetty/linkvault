@@ -19,6 +19,9 @@ export function LinkCard({ link, onOpen, onEdit, onTagClick }: LinkCardProps) {
         <div className="card-body">
           <h3>{displayTitle(link)}</h3>
           {link.summary && <p className="summary">{link.summary}</p>}
+          {needsDescription(link, source) && (
+            <p className="needs-description">Not described yet. Tap to add a few words, so you can find it later.</p>
+          )}
           {link.note && <p className="note">📝 {link.note}</p>}
           <p className="meta">
             {source?.name ?? link.siteName ?? new URL(link.url).hostname} · {timeAgo(link.createdAt)}
@@ -38,6 +41,11 @@ export function LinkCard({ link, onOpen, onEdit, onTagClick }: LinkCardProps) {
       </footer>
     </article>
   );
+}
+
+/** Sites that hide their content (Instagram, LinkedIn) have nothing to search by until the user adds a note. */
+function needsDescription(link: Link, source: LinkSource | null): boolean {
+  return Boolean(source?.hidesContent) && !link.note && !link.summary;
 }
 
 function StatusOrCategory({ link }: { link: Link }) {

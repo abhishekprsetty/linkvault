@@ -53,8 +53,9 @@ describe("toLink", () => {
     expect(toLink(ROW)).toMatchObject({ id: "1", siteName: "a.com", category: "Tech", tags: [], status: "enriched" });
   });
 
-  it("drops a category that is no longer configured", () => {
-    expect(toLink({ ...ROW, category: "Retired Category" }).category).toBeNull();
+  it("keeps a person's own category and treats a blank one as none", () => {
+    expect(toLink({ ...ROW, category: "My Business" }).category).toBe("My Business");
+    expect(toLink({ ...ROW, category: "  " }).category).toBeNull();
   });
 });
 

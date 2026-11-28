@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ENRICH_LIMITS } from "./limits.ts";
 import type { PageMetadata } from "./metadata.ts";
-import { CATEGORIES, type Category, normalizeCategory, normalizeTags } from "./taxonomy.ts";
+import { type Category, cleanCategoryName, normalizeTags } from "./taxonomy.ts";
 
 /** Everything known about a link when it is classified. All of it is untrusted text. */
 export interface ClassificationInput {
@@ -9,11 +9,14 @@ export interface ClassificationInput {
   readonly metadata: PageMetadata;
   readonly sharedText: string | null;
   readonly note: string | null;
+  /** The person's own category list, which the model should pick from. */
+  readonly categories: readonly Category[];
 }
 
 export interface Classification {
   readonly title: string | null;
-  readonly category: Category;
+  /** The model's pick or proposal, cleaned; resolved against the person's list by chooseCategory. */
+  readonly category: Category | null;
   readonly tags: string[];
   /** Null when the model could only describe the format ("An Instagram reel by an unknown user"). */
   readonly summary: string | null;
@@ -21,13 +24,13 @@ export interface Classification {
 
 export const ClassificationSchema = z.object({
   title: z.string().describe("A short, specific title. Reuse the page title if it is already good."),
-  category: z.enum(CATEGORIES),
+  category: z.string().describe("One of the person's categories exactly as written, or a short new category if none fits"),
   tags: z.array(z.string()).describe("3 to 6 lowercase topic tags, most specific first"),
   summary: z.string().describe(`One sentence, at most ${ENRICH_LIMITS.summaryMaxChars} characters, on what the link is about`),
 });
 
-/** What any model may send back: the category is checked against the list afterwards, not trusted. */
-export const LenientClassificationSchema = ClassificationSchema.extend({ category: z.string() });
+/** The category is a free string: it is checked against the person's list afterwards, not trusted. */
+export const LenientClassificationSchema = ClassificationSchema;
 
 export type RawClassification = z.infer<typeof LenientClassificationSchema>;
 
@@ -52,7 +55,7 @@ export const CLASSIFICATION_JSON_SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string", description: "A short, specific title. Reuse the page title if it is already good." },
-    category: { type: "string", enum: [...CATEGORIES] },
+    category: { type: "string", description: "One of the person's categories exactly as written, or a short new category if none fits" },
     tags: { type: "array", items: { type: "string" }, description: "3 to 6 lowercase topic tags, most specific first" },
     summary: { type: "string", description: `One sentence, at most ${ENRICH_LIMITS.summaryMaxChars} characters` },
   },
@@ -63,7 +66,7 @@ export const CLASSIFICATION_JSON_SCHEMA = {
 /** Spelled out in the prompt for models that only guarantee "some JSON" rather than a schema. */
 export const JSON_ANSWER_INSTRUCTIONS = [
   "Answer with a single JSON object and nothing else, with exactly these keys:",
-  `"title" (string), "category" (one of: ${CATEGORIES.map((c) => `"${c}"`).join(", ")}),`,
+  `"title" (string), "category" (string: one of the person's categories, or a short new one),`,
   `"tags" (array of 3 to 6 lowercase strings), "summary" (one sentence, at most ${ENRICH_LIMITS.summaryMaxChars} characters).`,
 ].join(" ");
 
@@ -75,11 +78,17 @@ const FILLER_TAGS = new Set([
 ]);
 const FILLER_TITLE = /^(?:an?\s+)?(?:instagram|linkedin|youtube|tiktok|twitter|x|facebook)?\s*(?:post|reel|video|short|clip|link|page)?$/i;
 
-const FILLER_SUMMARY = /^(?:an?|this)\s+(?:instagram|linkedin|tiktok|youtube|facebook)?\s*(?:post|reel|video|short|clip)\b.*\b(?:unknown|unspecified|not (?:specified|available|known)|no (?:further )?(?:details|information|context))/i;
+// A summary that only says what kind of link it is, or that its content is unknown. Models write
+// these in many wordings when a site hides its content ("Unknown Instagram Reel content.",
+// "Link to an Instagram Reel; content unknown."), so match the two ingredients, not exact phrases.
+const NAMES_SITE_OR_FORMAT = /\b(?:instagram|linkedin|tiktok|youtube|facebook|post|reel|video|short|clip|link|url)\b/i;
+const SAYS_NOTHING_KNOWN =
+  /\b(?:unknown|unspecified|unclear|not (?:specified|available|known|provided)|no (?:further )?(?:details|information|context|description|caption))\b|^(?:an?\s+)?link to\b/i;
 
 export function isFillerSummary(summary: string): boolean {
   const text = summary.trim().replace(/[.!]+$/, "");
-  return text.length === 0 || FILLER_SUMMARY.test(text) || isFillerTitle(text);
+  if (text.length === 0 || isFillerTitle(text)) return true;
+  return NAMES_SITE_OR_FORMAT.test(text) && SAYS_NOTHING_KNOWN.test(text);
 }
 
 export function isFillerTitle(title: string): boolean {
@@ -109,6 +118,12 @@ export const CLASSIFIER_SYSTEM_PROMPT = [
   "Tags are search keywords: concrete topics, tools, people or places, not generic words like 'video' or 'post'.",
   "Never use the site's or the format's name as the title or a tag (no 'Instagram Reel', no #instagram, #reel);",
   "if nothing says what the content is about, return an empty title and fewer tags rather than guessing.",
+  "Category: use one of the person's categories, written exactly as in their list, only when the link is",
+  "plainly about that subject. Do not stretch one to fit: a page about gardening is not 'Design', and a",
+  "how-to on dog training is not 'Learning'. 'Learning' and 'Entertainment' describe the subject (courses,",
+  "movies), not the fact that a page teaches or entertains. When none is a natural home, propose a new",
+  "category: 1 to 3 words, broad enough to hold similar links later (for example 'Pets', not 'Dog Training';",
+  "'Gardening', not 'Bonsai'). Use 'Other' only when nothing says what the link is about.",
 ].join(" ");
 
 export function buildClassificationPrompt(input: ClassificationInput): string {
@@ -123,7 +138,8 @@ export function buildClassificationPrompt(input: ClassificationInput): string {
   const lines = fields
     .filter((field): field is [string, string] => Boolean(field[1]?.trim()))
     .map(([label, value]) => `<${slug(label)}>${truncate(value)}</${slug(label)}>`);
-  return `Classify this saved link.\n\n${lines.join("\n")}`;
+  const categories = `<your_categories>${input.categories.join(" | ")}</your_categories>`;
+  return `Classify this saved link.\n\n${lines.join("\n")}\n${categories}`;
 }
 
 /** Applies the library's own rules on top of the model's answer. */
@@ -131,7 +147,7 @@ export function toClassification(raw: RawClassification): Classification {
   const title = raw.title.trim();
   return {
     title: title.length > 0 && !isFillerTitle(title) ? title : null,
-    category: normalizeCategory(raw.category),
+    category: cleanCategoryName(raw.category),
     tags: normalizeTags(raw.tags).filter((tag) => !FILLER_TAGS.has(tag)),
     summary: isFillerSummary(raw.summary) ? null : truncate(raw.summary.trim(), ENRICH_LIMITS.summaryMaxChars),
   };

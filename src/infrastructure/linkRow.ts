@@ -1,5 +1,4 @@
 import type { Link, LinkEdit, LinkStatus, NewLink } from "../domain/link";
-import { isCategory } from "../domain/taxonomy";
 
 /** Shape of public.links as Postgres returns it. */
 export interface LinkRow {
@@ -31,7 +30,7 @@ export function toLink(row: LinkRow): Link {
     description: row.description,
     imageUrl: row.image_url,
     siteName: row.site_name,
-    category: row.category && isCategory(row.category) ? row.category : null,
+    category: row.category?.trim() || null,
     tags: row.tags ?? [],
     summary: row.summary,
     status: row.status,

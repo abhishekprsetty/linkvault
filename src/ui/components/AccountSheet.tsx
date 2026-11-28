@@ -1,12 +1,17 @@
 import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH, type PasswordProblem, passwordProblem } from "../../domain/credentials";
+import type { Category } from "../../domain/taxonomy";
 import { useDeps } from "../deps";
 import { currentPlatform } from "../platform";
+import { CategoriesSection } from "./CategoriesSection";
 import { SaveFromAppsGuide } from "./SaveFromAppsGuide";
 import { Sheet } from "./Sheet";
 
 interface AccountSheetProps {
   email: string;
+  categories: readonly Category[];
+  onAddCategory(raw: string): Promise<void>;
+  onRemoveCategory(name: Category): Promise<void>;
   onPasswordSet(): void;
   onClose(): void;
 }
@@ -16,8 +21,8 @@ const PROBLEM_TEXT: Record<PasswordProblem, string> = {
   mismatch: "The two passwords don't match.",
 };
 
-/** Account details: set a password (so sign-in needs no email) and sign out of this device. */
-export function AccountSheet({ email, onPasswordSet, onClose }: AccountSheetProps) {
+/** Account details: categories, set a password (so sign-in needs no email) and sign out of this device. */
+export function AccountSheet({ email, categories, onAddCategory, onRemoveCategory, onPasswordSet, onClose }: AccountSheetProps) {
   const { auth } = useDeps();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -41,6 +46,7 @@ export function AccountSheet({ email, onPasswordSet, onClose }: AccountSheetProp
 
   return (
     <Sheet title="Account" onClose={onClose}>
+      <CategoriesSection categories={categories} onAdd={onAddCategory} onRemove={onRemoveCategory} />
       <form className="form" onSubmit={submit} noValidate>
         <p className="hint">
           Signed in as <strong>{email}</strong>. Set a password to sign in on other devices without waiting for an email.

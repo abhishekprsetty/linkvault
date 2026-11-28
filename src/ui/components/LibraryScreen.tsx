@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { resortOtherLinks } from "../../application/manageCategories";
 import { deleteLink, editLink, retagLink } from "../../application/manageLinks";
 import { saveLink } from "../../application/saveLink";
 import type { Link, LinkEdit, NewLink } from "../../domain/link";
 import type { SharedContent } from "../../domain/sharedContent";
-import { FALLBACK_CATEGORY } from "../../domain/taxonomy";
+import { type Category, FALLBACK_CATEGORY } from "../../domain/taxonomy";
 import { useDeps } from "../deps";
 import { saveMessage } from "../format";
 import { useLibrary } from "../hooks/useLibrary";
 import { useCatchUpTagging } from "../hooks/useCatchUpTagging";
+import { useCategories } from "../hooks/useCategories";
 import { usePendingSync } from "../hooks/usePendingSync";
 import { useToast } from "../hooks/useToast";
 import { AccountSheet } from "./AccountSheet";
@@ -33,6 +35,9 @@ interface LibraryScreenProps {
 export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenProps) {
   const deps = useDeps();
   const library = useLibrary();
+  const categories = useCategories();
+  // The AI may have added a category while tagging, so refresh the list whenever the links change.
+  useEffect(categories.reload, [library.links, categories.reload]);
   useCatchUpTagging(library.links, library.loading, library.reload);
   const toast = useToast();
   const sync = usePendingSync(userId, { onSynced: (message) => (toast.show(message), library.reload()), onEnriched: library.reload });
@@ -53,7 +58,9 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
   }
 
   async function handleEdit(id: string, edit: LinkEdit) {
-    await editLink(deps.repository, id, edit);
+    const added = await categories.add(edit.category);
+    const category = added.kind === "added" || added.kind === "exists" ? added.name : FALLBACK_CATEGORY;
+    await editLink(deps.repository, id, { ...edit, category });
     close();
     library.reload();
   }
@@ -70,6 +77,24 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
     await retagLink(deps.enricher, id);
     close();
     toast.show("Tagged");
+    library.reload();
+  }
+
+  async function handleAddCategory(raw: string) {
+    const result = await categories.add(raw);
+    if (result.kind === "invalid") return toast.show("Type a category name");
+    if (result.kind === "full") return toast.show("You have the most categories allowed. Remove one first");
+    if (result.kind === "exists") return toast.show(`"${result.name}" is already a category`);
+    toast.show(`Added "${result.name}". Checking links in Other…`);
+    const moved = await resortOtherLinks(deps.repository, deps.enricher);
+    if (moved > 0) toast.show(`Moved ${moved} link${moved === 1 ? "" : "s"} out of Other`);
+    library.reload();
+  }
+
+  async function handleRemoveCategory(name: Category) {
+    await categories.remove(name);
+    if (library.category === name) library.setCategory(null);
+    toast.show(`Removed "${name}"`);
     library.reload();
   }
 
@@ -97,7 +122,7 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
         placeholder="Search title, tags, notes…"
         aria-label="Search links"
       />
-      <CategoryChips selected={library.category} onSelect={library.setCategory} />
+      <CategoryChips categories={categories.names} selected={library.category} onSelect={library.setCategory} />
       <LinkList library={library} onOpen={(link) => setSheet({ kind: "preview", link })} onEdit={(link) => setSheet({ kind: "edit", link })} />
       <button type="button" className="fab" onClick={() => setSheet({ kind: "save", initial: null })} aria-label="Add a link">
         +
@@ -106,6 +131,7 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
       {sheet.kind === "edit" && (
         <EditLinkSheet
           link={sheet.link}
+          categories={categories.names}
           onSave={(edit) => reportErrors("save changes", () => handleEdit(sheet.link.id, edit))()}
           onDelete={reportErrors("delete", () => handleDelete(sheet.link.id))}
           onRetag={reportErrors("tag this link", () => handleRetag(sheet.link.id))}
@@ -122,7 +148,14 @@ export function LibraryScreen({ userId, email, incomingShare }: LibraryScreenPro
         />
       )}
       {sheet.kind === "account" && (
-        <AccountSheet email={email} onPasswordSet={() => (close(), toast.show("Password set. Sign in with it on your other devices"))} onClose={close} />
+        <AccountSheet
+          email={email}
+          categories={categories.names}
+          onAddCategory={(raw) => reportErrors("add the category", () => handleAddCategory(raw))()}
+          onRemoveCategory={(name) => reportErrors("remove the category", () => handleRemoveCategory(name))()}
+          onPasswordSet={() => (close(), toast.show("Password set. Sign in with it on your other devices"))}
+          onClose={close}
+        />
       )}
       {toast.message && <div className="toast" role="status">{toast.message}</div>}
     </main>
